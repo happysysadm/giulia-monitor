@@ -21,6 +21,7 @@ const run = async (single) => {
     assert.strictEqual(m.fz.dtc, 'P061A'); assert.strictEqual(m.last.stored[0], 'P061A'); assert(m.fz.rpm > 500);
     assert(s.alfa.length === 4, 'DID assenti scartati');
     const r = C.report({ src: 'demo', sum: m.summary() }, rows, []); assert(s.nak['3810'] === '7F2231' && !s.nak['18E4'] && /P061A/.test(r) && /Scatola nera/.test(r) && !/NaN|undefined|Infinity/.test(r));
+    const l = C.report({ src: 'auto', lean: true, sum: m.summary() }, [], []); assert(/resta il riassunto/.test(l) && /P061A/.test(l) && !/Scatola nera/.test(l));
     console.log(single ? 'singole' : 'multiple', 'letture', m.n, 'in', car.t.toFixed(0), 's; rapporto', r.length, 'caratteri');
   }
   const m = new C.Monitor(); m.feed('rpm', 900, 0); for (let t = 0; t < 90; t++) { m.feed('rpm', 900, t); m.feed('volt', 11.9, t); m.feed('cool', 110, t); } assert.deepStrictEqual(m.ev.map(e => e.type), ['cool', 'volt']);
@@ -31,6 +32,9 @@ const run = async (single) => {
   { const f = new C.Alt(), M = new C.Monitor(); let lo = 1e9, hi = 0; for (let t = 0; t < 300; t++) { M.feed('spd', 0, t); const z = f.feed(60 + 12 * Math.sin(t / 20), 5, t, M.still(t)); M.feed('alt', z, t); if (t > 120) { lo = Math.min(lo, z); hi = Math.max(hi, z); } } // auto ferma: niente salita inventata
     assert.strictEqual(M.up, 0); assert(hi - lo < 4, 'quota da fermo ' + (hi - lo)); for (let t = 300; t < 330; t++) { M.feed('spd', 50, t); M.feed('alt', 60 + (t - 300) * 2, t); } assert(M.up > 45, 'salita ' + M.up); }
   { const M = new C.Monitor(), k = { stored: ['P061A'], pending: [], permanent: [], mil: false }; M.codes(k, [], 1); M.codes({ ...k, stored: ['P061A', 'P2002'] }, ['P061A'], 20); assert.deepStrictEqual(M.ev.map(e => [e.sev, e.text]), [[1, 'Codice già in memoria P061A (confermato)'], [2, 'Nuovo codice P2002 (confermato)']]); }
+  { const e = (t, x) => ({ t, type: 'dtc', text: 'Nuovo codice ' + x }), S = [{ t0: 5000, ev: [e(5400, 'P061A'), e(5400, 'P2002')] }, { t0: 1000, ev: [e(1006, 'P061A')] }]; // data del codice: la più vecchia vista
+    assert.strictEqual(C.seen('P061A', S), 'già presente il ' + C.when(1006)); assert.strictEqual(C.seen('P2002', S), 'comparso il ' + C.when(5400)); assert.strictEqual(C.seen('P0001', S), 'data non nota');
+    assert(/2 h 41 min/.test(C.faultAt({ run: 9660 })) && !/avvenuto/.test(C.faultAt({}))); }
   for (let t = 63; t < 68; t++) z = al.feed(300, 5, t); assert(Math.abs(z - 300) < 1, 'si riaggancia ' + z); assert.strictEqual(al.feed(50, 5, 200), 50);
   for (const R of [[0, 0, 1], [0, 1, 0], [.6, 0, .8]]) { // tre montaggi diversi del telefono: stesso risultato, 0,4 g in orizzontale e buche in verticale
     const G = new C.Gforce(), H = [R[2], 0, -R[0]], hl = Math.hypot(...H) || 1, h = R[1] ? [1, 0, 0] : H.map(x => x / hl); let g;

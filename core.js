@@ -304,6 +304,12 @@ class Monitor {
 
 const num = (x, d) => x == null || !Number.isFinite(x) ? '' : (+x.toFixed(d === undefined ? (Math.abs(x) < 20 ? 2 : 0) : d)).toString();
 const when = t => new Date(t * 1000).toLocaleString('it-IT', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'medium' });
+// La centralina non registra data e ora di un guasto: si usa la prima volta che l'app ha visto il codice, e il tempo dall'avviamento.
+function seen(x, sums) {
+  const q = sums.flatMap(s => s.ev.filter(e => e.type === 'dtc' && e.text.includes(x)).map(e => ({ t: e.t, old: s.t0 == null || e.t - s.t0 < 30 }))).sort((a, b) => a.t - b.t)[0];
+  return q ? `${q.old ? 'già presente' : 'comparso'} il ${when(q.t)}` : 'data non nota';
+}
+const faultAt = f => 'Data e ora non registrate dalla centralina' + (f.run == null ? '' : `: il guasto è avvenuto ${f.run >= 3600 ? Math.floor(f.run / 3600) + ' h ' : ''}${Math.floor(f.run % 3600 / 60)} min dopo l'avviamento del motore`) + '.';
 function table(rows, from, to, step, keys) {
   const bins = new Map();
   for (const [t, k, v] of rows) {
@@ -320,6 +326,7 @@ function report(trip, rows, others) {
   L.push(`\n# Viaggio ${when(s.t0)}${trip.src === 'demo' ? ' — SIMULAZIONE, dati inventati' : ''}\nDurata ${num(dur / 60, 0)} min, ${num(s.km, 1)} km, ${s.n} letture`);
   const c = s.codes;
   L.push('\n# Codici\n' + (c ? `Spia: ${c.mil === undefined ? 'non letta' : c.mil ? 'ACCESA' : 'spenta'}. Confermati: ${c.stored.join(' ') || 'nessuno'}. In attesa: ${c.pending.join(' ') || 'nessuno'}. Permanenti: ${c.permanent.join(' ') || 'nessuno o non letti'}` : 'Non letti in questo viaggio'));
+  if (c) for (const x of new Set([...c.stored, ...c.pending, ...c.permanent])) L.push(`${x}, visto dall'app: ${seen(x, [...(others || []).map(o => o.sum), s])}`);
   if (c && c.ready) L.push(`Autodiagnosi completate: ${c.ready.ok.join(', ') || 'nessuna'}. Non completate: ${c.ready.no.join(', ') || 'nessuna'}`);
   if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.join(', '));
   if (s.alfa) { // risposte grezze raggruppate: servono a capire se la centralina rifiuta o non sente
@@ -328,10 +335,11 @@ function report(trip, rows, others) {
   }
   if (s.meteo && s.meteo.length) L.push('\n# Meteo (Open-Meteo, zona)\n' + s.meteo.map(x => `+${num((x.t - s.t0) / 60, 0)} min: ${x.text}`).join('\n'));
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);
-  if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));
-  L.push('\n# Eventi\n' + (s.ev.map(e => `+${num((e.t - s.t0) / 60, 1)} min: ${e.text}`).join('\n') || 'Nessuno'));
+  if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + faultAt(s.freeze) + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));
+  L.push('\n# Eventi\n' + (s.ev.map(e => `${when(e.t)} (+${num((e.t - s.t0) / 60, 1)} min): ${e.text}`).join('\n') || 'Nessuno'));
   L.push('\n# Valori: minimo / media / massimo (n letture)\nPotenza = massa aria × 1,2, stima. Turbo da PID standard: satura a circa 1,55 bar. Valori Alfa richiesti e misurati: letti a qualche secondo di distanza, confrontabili solo a regime stabile.' + '\n' + Object.keys(s.st).map(k => { const x = s.st[k]; return `${META[k][0]}${META[k][2] ? ' [formula non verificata]' : ''}: ${num(x.min)} / ${num(x.sum / x.n)} / ${num(x.max)} ${META[k][1]} (${x.n})`; }).join('\n'));
   if (others && others.length) L.push('\n# Viaggi precedenti\ndata, km, aria max g/s, liquido max, rail max, FAP max, rigenerazioni, codici\n' + others.slice(0, 10).map(o => { const q = o.sum, m = k => q.st[k] ? num(q.st[k].max, 0) : ''; return [when(q.t0).replace(',', ''), num(q.km, 0), m('maf'), m('cool'), m('rail'), m('dpfIn'), q.regens.length, q.codes ? [...q.codes.stored, ...q.codes.pending].join(' ') || 'nessuno' : 'non letti'].join(', '); }).join('\n'));
+  if (trip.lean) { L.push('\n# Andamento\nCancellato: viaggio di oltre 30 giorni fa, resta il riassunto.'); return L.join('\n'); }
   const keys = ['rpm', 'spd', 'maf', 'boost', 'load', 'rail', 'cool', 'dpfIn', 'volt', 'alt', 'gLon'].filter(k => s.st[k]), step = Math.max(5, Math.ceil(dur / 200));
   L.push(`\n# Andamento, un punto ogni ${step} s (aria e turbo: massimo; altri: media)\n` + table(rows, s.t0, s.t1, step, keys));
   for (const e of s.ev.filter(e => e.sev === 2).slice(0, 3)) L.push(`\n# Scatola nera: 2 min prima e 1 dopo "${e.text}" (evento a 120 s)\n` + table(rows, e.t - 120, e.t + 60, 2, [...keys, ...['aGear', 'aBoostR', 'aBoost', 'aTurR', 'aTur', 'aRailR', 'aRail'].filter(k => s.st[k])]));
@@ -402,5 +410,5 @@ function along(line, a, o) {
   return { off, left: sum ? 1 - at / sum : 0 };
 }
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { along, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, importCsv, FakeCar, when, num };
+G.Core = { along, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, seen, faultAt, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);
