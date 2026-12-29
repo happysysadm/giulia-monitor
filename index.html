@@ -310,11 +310,13 @@ async function finish() {
   kick(); $('#start').hidden = false; $('#running').hidden = true; $('#fap').hidden = true; $('#link').textContent = 'Non collegata'; setState('', 'Viaggio salvato', 'Lo trovi in Viaggi, pronto per Claude.');
   if (me.m.n) { show('trip'); openTrip(me.id); }
 }
+// l'elenco mostra solo i Vgate (per nome o servizio); se non compare, al tocco successivo mostra tutti i Bluetooth vicini
+const VGATE = [...['IOS-V', 'IOS-v', 'Vgate', 'VGATE', 'vLink', 'V-LINK', 'VLink', 'iCar', 'OBD'].map(n => ({ namePrefix: n })), { services: [SERV[0]] }, { services: [SERV[1]] }]; let every = false;
 $('#connect').onclick = async () => {
   if (!navigator.bluetooth) return setState(1, 'Aprila in Bluefy', 'Questo browser non può usare il Bluetooth.');
   unlock();
-  try { const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERV }); begin('auto', new Ble(d)); }
-  catch (e) { setState('', 'Nessun adattatore scelto', e.message); }
+  try { const d = await navigator.bluetooth.requestDevice({ ...(every ? { acceptAllDevices: true } : { filters: VGATE }), optionalServices: SERV }); begin('auto', new Ble(d)); }
+  catch (e) { if (every) return setState('', 'Nessun adattatore scelto', e.message); every = true; setState('', 'Vgate non trovato', 'Tocca ancora Collega: ti mostro tutti i Bluetooth vicini.'); }
 };
 $('#demo').onclick = () => { unlock(); begin('demo', new C.FakeCar(4)); };
 $('#end').onclick = finish; $('#test').onclick = check;
