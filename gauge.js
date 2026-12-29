@@ -1,20 +1,24 @@
-/* Quadro strumenti: le immagini sono render 3D fatti una volta (tall, wide, slim, cover*), qui si muovono lancette e cifre.
+/* Quadro strumenti: le immagini sono render 3D fatti una volta (tall, wide, mono, duo, cover*), qui si muovono lancette e cifre.
    Le misure sono quelle della scena 3D: stesse unità, stessa camera, altrimenti lancette e perni non combaciano. */
 'use strict';
 const Gauge = (() => {
   const R = Math.PI / 180, NUM = '"DIN Condensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed",sans-serif', RED = '#ff3a30', AMB = '#ff9d1e';
   // min, max, zona [da, colore]: devono restare uguali alle scale stampate nel render; le soglie sono quelle degli avvisi in core.js
   const G = { rpm: [0, 6000], spd: [0, 260], hp: [0, 250], cool: [40, 130, [108, RED]], oil: [40, 160, [130, RED]], dpfIn: [0, 700, [500, AMB]], aDpf: [0, 100], aKm: [0, 1000], alt: [0, 3000], volt: [11, 16, [15.6, RED]] };
-  // Tre inquadrature: verticale, orizzontale, stretta (con le mappe). T: display [cx, cy, mezza larghezza, mezza altezza]; see: riquadro che deve restare visibile
+  // Inquadrature: verticale e orizzontale; con le mappe (m) una colonna o una fascia con un solo strumento. T: display [cx, cy, mezza larghezza, mezza altezza]
   const DASH = {
-    tall: { W: 44, H: 74, D: 78, cy: 15, T: [22, 41.2, 17.2, 8.4], safe: [4.2, .5, 39.8, 50], L: [['rpm', 13.2, 12.1, 8.35], ['spd', 30.8, 12.1, 8.35], ['hp', 10.45, 26.2, 5.2, 1], ['cool', 22, 26.2, 5.2, 1], ['dpfIn', 33.55, 26.2, 5.2, 1]], lamps: [['mil', 20.3, 5.4], ['fap', 23.7, 5.4]] },
-    wide: { W: 80, H: 42, D: 92, cy: 17, T: [40, 16.9, 8.2, 8], safe: [4, 4.4, 76, 26.4], L: [['rpm', 22.55, 16.5, 8.35], ['spd', 57.45, 16.5, 8.35], ['hp', 9.1, 11.6, 4.6, 1], ['oil', 9.1, 21.4, 4.6, 1], ['cool', 70.9, 11.6, 4.6, 1], ['dpfIn', 70.9, 21.4, 4.6, 1]], lamps: [['mil', 38.2, 7.1], ['fap', 41.8, 7.1]] },
-    slim: { W: 48, H: 50, D: 66, cy: 12, T: [24, 26.2, 16.6, 6.9], safe: [7.2, 1.8, 40.8, 33.6], L: [['rpm', 15.65, 10.4, 7.6], ['spd', 32.35, 10.4, 7.6]], lamps: [['mil', 22.4, 4.4], ['fap', 25.6, 4.4]] }
+    tall: { W: 44, H: 80, D: 78, cy: 23, T: [22, 49.2, 17.2, 8.4], L: [['rpm', 13.2, 20.1, 8.35], ['spd', 30.8, 20.1, 8.35], ['hp', 10.45, 34.2, 5.2, 1], ['cool', 22, 34.2, 5.2, 1], ['dpfIn', 33.55, 34.2, 5.2, 1]], lamps: [['mil', 20.3, 13.4], ['fap', 23.7, 13.4]] },
+    wide: { W: 80, H: 52, D: 92, cy: 25, T: [40, 24.5, 8.2, 8], L: [['rpm', 22.55, 24.5, 8.35], ['spd', 57.45, 24.5, 8.35], ['hp', 9.1, 19.6, 4.6, 1], ['oil', 9.1, 29.4, 4.6, 1], ['cool', 70.9, 19.6, 4.6, 1], ['dpfIn', 70.9, 29.4, 4.6, 1]], lamps: [['mil', 38.2, 14.9], ['fap', 41.8, 14.9]] },
+    mono: { m: 1, W: 34, H: 76, D: 66, cy: 33, T: [17, 45.2, 9.3, 6.6], L: [['spd', 17, 29.2, 8.35]], lamps: [['mil', 9.1, 36.4], ['fap', 24.9, 36.4]] },
+    duo: { m: 1, W: 44, H: 32, D: 66, cy: 16, T: [31.2, 16, 8.7, 7.9], L: [['spd', 13, 16, 8.35]], lamps: [['mil', 6, 9.2], ['fap', 6, 22.8]] }
   };
-  for (const n in DASH) Object.assign(DASH[n], { n, img: n, gl: n + 'g' });
+  for (const n in DASH) { // box: ingombro di strumenti e display, la vista si centra su questo
+    const S = DASH[n], [tx, ty, tw, th] = S.T, e = [[tx, ty, tw, th], ...S.L.map(([, x, y, r]) => [x, y, r, r])], m = (i, d) => Math[d < 0 ? 'min' : 'max'](...e.map(q => q[i] + d * q[i + 2]));
+    Object.assign(S, { n, img: n, gl: n + 'g', box: [m(0, -1), m(1, -1), m(0, 1), m(1, 1)] });
+  }
   const cover = (n, a, b, c) => ({ W: 24, H: 24, D: 46, cy: 10.56, img: 'cover' + n, gl: 'coverg', L: [[a, 12, 7.95, 7.6], [b, 5.35, 18.75, 5, 1], [c, 18.65, 18.75, 5, 1]], lamps: [['mil', 12, 20.6]] });
   const COVERS = [cover(0, 'hp', 'cool', 'oil'), cover(1, 'dpfIn', 'aDpf', 'aKm'), cover(2, 'spd', 'alt', 'volt')], API = { onload: null };
-  const img = n => { const i = new Image(); i.onload = () => API.onload && API.onload(); i.src = n + '.webp'; return i; }; // si scarica solo l'inquadratura che serve
+  const img = n => { const i = new Image(); i.onload = () => API.onload && API.onload(); i.src = n + '.webp?4'; return i; }; // si scarica solo l'inquadratura che serve
   const ready = S => { S.base = S.base || img(S.img); S.glass = S.glass || img(S.gl); return S.base.complete && S.base.naturalWidth > 0; };
   const frac = (k, v) => v == null ? 0 : Math.max(0, Math.min(1, (v - G[k][0]) / (G[k][1] - G[k][0])));
   const see = (S, x, y, z) => { const k = S.D / (S.D - z), a = S.W / 2, b = S.cy; return [a + (x - a) * k, b + (y - b) * k, k]; }; // proiezione della camera del render
@@ -50,9 +54,10 @@ const Gauge = (() => {
     else { x.save(); x.translate(0, .7); x.strokeStyle = x.fillStyle = 'rgba(255,255,255,.07)'; go(); x.restore(); x.strokeStyle = x.fillStyle = 'rgba(0,0,0,.75)'; go(); }
     x.restore();
   }
-  // scala e posizione della scena in un riquadro w × h: vince l'inquadratura con i quadranti più grandi
-  function view(w, h) {
-    return Object.values(DASH).map(S => { const [a, b, c, d] = S.safe, s = Math.min(w / (c - a), h / (d - b)); return { S, s, ox: w / 2 - s * (a + c) / 2, oy: Math.min(0, h - s * d) }; }).sort((p, q) => q.s * q.S.L[0][3] - p.s * p.S.L[0][3])[0];
+  // scala e posizione in un riquadro w × h: vince l'inquadratura con i quadranti più grandi, centrata finché il render copre tutto
+  function view(w, h, m) {
+    const at = (space, size, mid) => Math.max(space - size, Math.min(0, space / 2 - mid));
+    return Object.values(DASH).filter(S => !S.m === !m).map(S => { const [a, b, c, d] = S.box, s = Math.min(w / (c - a + 1.4), h / (d - b + 1.4)); return { S, s, ox: at(w, s * S.W, s * (a + c) / 2), oy: at(h, s * S.H, s * (b + d) / 2) }; }).sort((p, q) => q.s * q.S.L[0][3] - p.s * p.S.L[0][3])[0];
   }
   const tft = ({ S, s, ox, oy }) => { const [a, b, c, d] = S.T, [x0, y0] = see(S, a - c + .5, b - d + .5, -.5), [x1, y1] = see(S, a + c - .5, b + d - .5, -.5); return [ox + s * x0, oy + s * y0, s * (x1 - x0), s * (y1 - y0)]; };
   // vals: [{ f, txt }] nell'ordine di S.L; on: spie accese; glow: colore dell'allarme attorno al quadrante grande

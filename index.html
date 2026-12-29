@@ -24,11 +24,11 @@ body.one{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;fl
 #fap{display:flex;justify-content:space-between;gap:0 1em;flex-wrap:wrap}#fap b{font-weight:400}#fap span{color:#bcc1c8}#fap.on{color:var(--amber)}
 #strip{display:flex;border-top:1px solid var(--line);padding-top:calc(var(--u)*.55)}#strip div{flex:1 1 0;min-width:0}#strip b{display:block;font:400 1.75em/1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}#strip small{color:var(--dim);font-size:.86em}
 #start{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.6);margin:0}#start button{flex:1 1 40%;min-height:calc(var(--u)*3.7);padding:0 .6em;border-radius:calc(var(--u)*.5);white-space:nowrap}
-#start:not([hidden])~#strip,body:not([data-sc=slim]) .s,body[data-sc=slim] .l,body[data-sc=slim] #bar,body[data-sc=slim] #fap:not(.on){display:none}
-body[data-sc=wide] #tft{font-size:calc(var(--u)*1.12)}body[data-sc=wide] #state b{font-size:1.5em}body[data-sc=wide] #start button{flex-basis:100%;min-height:calc(var(--u)*2.9)}body[data-sc=slim] #tft{font-size:calc(var(--u)*1.4)}
+#start:not([hidden])~#strip,body:not(.maps) .s,body.maps .l,body.maps #bar,body.maps #fap:not(.on){display:none}
+body[data-sc=wide] #tft{font-size:calc(var(--u)*1.12)}body[data-sc=wide] #state b{font-size:1.5em}body[data-sc=wide] #start button{flex-basis:100%;min-height:calc(var(--u)*2.9)}body.maps #tft{font-size:calc(var(--u)*1.4)}
 /* un avviso si prende lo spazio: spariscono i doppioni, il testo sta in due righe */
 #state span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#fap.on b{display:none}#tft:has(#state:is([data-s="1"],[data-s="2"])) #fap:not(.on){display:none}
-body[data-sc=wide] #state:is([data-s="1"],[data-s="2"]) b{font-size:1.3em}body[data-sc=slim] #state:is([data-s="1"],[data-s="2"]) b{font-size:1.45em}body[data-sc=wide] #state[data-s="1"]:has(~#fap.on) span,body[data-sc=slim] #state[data-s="1"]:has(~#fap.on) span{display:none}
+body[data-sc=wide] #state:is([data-s="1"],[data-s="2"]) b{font-size:1.3em}body.maps #state:is([data-s="1"],[data-s="2"]) b{font-size:1.25em}body[data-sc=wide] #state[data-s="1"]:has(~#fap.on) span,body.maps #state[data-s="1"] span{display:none}
 #tft:has(#state[data-s="2"]){background:radial-gradient(120% 130% at 50% 35%,#cf2219,#870d09)}#tft:has(#state[data-s="2"]) *{color:#fff}
 nav{position:fixed;inset:auto 0 0;z-index:2;display:flex;justify-content:center;padding:0 6px env(safe-area-inset-bottom);background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)),var(--skin)}body.one nav{background:linear-gradient(transparent,rgba(0,0,0,.6))}
 nav button{position:relative;flex:1;max-width:max(120px,11vw);min-height:48px;padding:0 2px;background:none!important;font-size:clamp(13px,1.05vw,18px);letter-spacing:.06em;text-transform:uppercase;color:#a9aeb5;text-shadow:0 1px 1px #000}
@@ -46,17 +46,18 @@ h2{font-size:21px;font-weight:400;margin:22px 2px 8px}p{margin:8px 2px;color:#cd
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:14px 16px;margin:10px 0;max-height:46vh;overflow:auto}summary{cursor:pointer;padding:10px 2px}
 dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:8px 0;padding:14px 18px}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
 #car p{flex-basis:100%;margin:0;font-size:14px}#car p:empty{display:none}#car input{flex:1 1 90px}
-#go{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px}#go>*{min-height:38px}#go button,#wz{padding:0 14px;font-size:15px}#dest{flex:1 1 100px}#gom{flex:1 1 60px;min-width:0;min-height:0!important;align-self:center;color:#cdd0d4;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gom:empty{display:none}
-/* mappe: in orizzontale ai lati, in verticale sopra */
-.map{position:fixed;top:0;bottom:0;width:var(--w);background:#111}.map iframe{width:100%;height:100%;border:0;display:block}#mg{left:0}#mw{right:0}
-body.maps{--w:34vw;padding-left:calc(var(--w) + 12px);padding-right:calc(var(--w) + 12px)}body.maps.one{padding-left:var(--w);padding-right:var(--w)}body.maps nav{left:var(--w);right:var(--w)}
-@media(orientation:landscape) and (max-height:500px){body.maps{--w:30vw}nav button{min-height:38px}nav button::after{bottom:4px}body.maps nav button{font-size:11px;letter-spacing:0}}
-@media(orientation:portrait){body.maps,body.maps.one{--w:50vw;padding:calc(env(safe-area-inset-top) + 34vh) 16px 72px}body.maps.one{padding:calc(env(safe-area-inset-top) + 34vh) 0 0}body.maps nav{left:0;right:0}.map{top:env(safe-area-inset-top);bottom:auto;height:34vh}}
+#go{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px}#go>*{min-height:38px}#go button,#wz{padding:0 14px;font-size:15px}#dest{flex:1 1 100px}#gom{flex:1 1 100%;min-width:0;min-height:0!important;color:#cdd0d4;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gom:empty{display:none}
+/* mappe: si prendono lo schermo, resta un solo strumento. In orizzontale una colonna al centro, in verticale una fascia sotto */
+.map{position:fixed;background:#111}.map iframe{width:100%;height:100%;border:0;display:block}body.maps nav{display:none}#go #mapr,#go #mapx{padding:0;flex:0 0 38px}#go:has(#wz:not([hidden])) #sub{display:none}
+body.maps #state:has(~#start:not([hidden])) span{display:none}#s-cool::after,#s-dpfIn::after{content:"°"}body[data-sc=duo] #state b{font-size:1.36em!important}body.maps #start button{min-height:calc(var(--u)*3.1)}
+@media(orientation:landscape){.map{top:0;bottom:0;width:var(--w)}#mg{left:0}#mw{right:0}body.maps.one{--w:calc(50vw - max(85px,8vw));padding-left:var(--w);padding-right:var(--w)}#sub{display:none}#go{padding:6px}#dest{flex-basis:50px;padding:0 10px}#wz{flex:1 1 100%;order:1}}
+@media(orientation:landscape) and (max-height:500px){nav button{min-height:38px}nav button::after{bottom:4px}#mapr,#wz:not([hidden])~#gom{display:none}}
+@media(orientation:portrait){.map{left:0;width:100%;height:var(--h)}#mg{top:env(safe-area-inset-top)}#mw{top:calc(env(safe-area-inset-top) + var(--h))}body.maps.one{--h:calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 50px - min(50vw,38dvh))/2);padding:calc(env(safe-area-inset-top) + 2*var(--h)) 0 env(safe-area-inset-bottom)}}
 @media(max-width:420px){nav button{font-size:12px;letter-spacing:.03em}}
 </style></head><body class="one">
 <h1>Giulia Monitor</h1>
 <div class="map" id="mg" hidden></div><div class="map" id="mw" hidden></div>
-<form id="go" hidden><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" required><button>Percorsi</button><button type="button" id="mapr" aria-label="Ricentra le mappe" title="Ricentra" hidden>◎</button><a id="wz" class="btn" target="waze" hidden>Percorso Waze</a><small id="gom" role="status"></small></form>
+<form id="go" hidden><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" enterkeyhint="go" required><button id="sub">Percorsi</button><a id="wz" class="btn" target="waze" hidden>Percorso Waze</a><button type="button" id="mapr" aria-label="Ricentra le mappe" title="Ricentra">◎</button><button type="button" id="mapx" aria-label="Chiudi le mappe" title="Chiudi">✕</button><small id="gom" role="status"></small></form>
 <main>
 <section id="p-auto"><div id="dials"><canvas role="img" aria-label="Quadro strumenti. Gli stessi valori sono scritti in Dati."></canvas>
   <div id="tft">
@@ -85,8 +86,8 @@ body.maps{--w:34vw;padding-left:calc(var(--w) + 12px);padding-right:calc(var(--w
   <form class="row" id="car"><input id="radio" type="search" placeholder="Radio" aria-label="Radio da ascoltare"><button id="cp" aria-pressed="false">Mostra su CarPlay</button><p id="cpm" role="status"></p></form>
 </section>
 </main>
-<nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb" aria-pressed="false">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js"></script><script src="gauge.js?3"></script>
+<nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
+<script src="core.js"></script><script src="gauge.js?4"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -207,8 +208,8 @@ function mapDraw(la, lo, z) {
   f('#mw', 'Waze', D ? `https://embed.waze.com/it/iframe?zoom=12&lat=${D.q.replace(',', '&lon=')}&pin=1` : `https://embed.waze.com/it/iframe?zoom=${z}&lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}${z < 10 ? '' : '&pin=1'}`);
 }
 function maps(on) {
-  document.body.classList.toggle('maps', on); for (const i of ['#mg', '#mw', '#mapr', '#go']) $(i).hidden = !on;
-  $('#mapb').setAttribute('aria-pressed', on);
+  document.body.classList.toggle('maps', on); for (const i of ['#mg', '#mw', '#go']) $(i).hidden = !on;
+  if (on && !document.body.classList.contains('one')) show('auto');
   if (mapW !== null) navigator.geolocation.clearWatch(mapW); mapW = null;
   if (!on) { $('#mg').innerHTML = $('#mw').innerHTML = ''; mapP = null; return; }
   mapDraw(46.5, 2.5, 6); // Francia intera finché non c'è il GPS
@@ -218,13 +219,13 @@ function maps(on) {
   }, () => { }, { enableHighAccuracy: true, maximumAge: 1000 });
 }
 let mapN = null;
-$('#mapb').onclick = () => maps(!document.body.classList.contains('maps'));
+$('#mapb').onclick = () => maps(true); $('#mapx').onclick = () => maps(false);
 $('#mapr').onclick = () => { if (mapN) { mapP = mapN; mapDraw(mapN.a, mapN.o, 15); } };
 /* Waze non fa incorporare i percorsi: sul PC si apre la sua pagina sopra la colonna destra, sul telefono la sua app */
 const phone = matchMedia('(pointer:coarse)').matches;
 const wazeUrl = () => phone ? `https://waze.com/ul?ll=${D.q}&navigate=yes` : `https://www.waze.com/it/live-map/directions?to=ll.${D.q}` + (mapN ? `&from=ll.${mapN.a.toFixed(5)},${mapN.o.toFixed(5)}` : '');
-const wazeWin = u => { const w = Math.round(screen.availWidth * .36); return window.open(u, 'waze', `popup,left=${screen.availWidth - w},top=0,width=${w},height=${screen.availHeight}`); };
-$('#dest').oninput = e => { if (!e.target.value && D) { D = null; $('#wz').hidden = true; $('#gom').textContent = ''; if (mapN) mapDraw(mapN.a, mapN.o, 15); else mapDraw(46.5, 2.5, 6); } };
+const wazeWin = u => { const w = Math.round(screen.availWidth * .42); return window.open(u, 'waze', `popup,left=${screen.availWidth - w},top=0,width=${w},height=${screen.availHeight}`); };
+$('#dest').oninput = e => { $('#wz').hidden = true; if (!e.target.value && D) { D = null; $('#gom').textContent = ''; if (mapN) mapDraw(mapN.a, mapN.o, 15); else mapDraw(46.5, 2.5, 6); } };
 $('#go').onsubmit = async e => {
   e.preventDefault(); const win = phone || !mapN ? null : wazeWin('about:blank'); // va aperta dentro il tocco, prima della ricerca
   $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null;
@@ -336,7 +337,7 @@ const fresh = k => { const m = T && T.m; return m && m.v[k] !== undefined && T.n
 const lit = () => { const m = T && T.m; return { mil: !!(m && m.mil), fap: !!(m && m.c.regen && m.c.regen.on) }; };
 function fit() { // sceglie l'inquadratura e appoggia i testi sul display del render
   const b = $('#dials'), w = b.clientWidth, h = b.clientHeight, d = Math.min(3, devicePixelRatio || 1); if (!w || !h) return;
-  V = Gauge.view(w, h - $('nav').offsetHeight); document.body.dataset.sc = V.S.n; const e = $('#tft').style, [x, y, tw, th] = Gauge.tft(V); e.left = x + 'px'; e.top = y + 'px'; e.width = tw + 'px'; e.height = th + 'px'; e.setProperty('--u', V.s + 'px');
+  V = Gauge.view(w, h - $('nav').offsetHeight, document.body.classList.contains('maps')); document.body.dataset.sc = V.S.n; const e = $('#tft').style, [x, y, tw, th] = Gauge.tft(V); e.left = x + 'px'; e.top = y + 'px'; e.width = tw + 'px'; e.height = th + 'px'; e.setProperty('--u', V.s + 'px');
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } dash();
 }
 function dash() {
@@ -349,7 +350,7 @@ function dash() {
 }
 const kick = () => { if (!moving) moving = requestAnimationFrame(dash); };
 new ResizeObserver(() => requestAnimationFrame(fit)).observe($('#dials')); Gauge.onload = kick;
-$('#strip').innerHTML = [['s', 'hp', 'CV'], ['s', 'cool', 'acqua °C'], ['s', 'dpfIn', 'FAP °C'], ['l', 'g', 'g'], ['l', 'alt', 'quota m'], ['l', 'met', 'fuori']].map(([c, k, n]) => `<div class="${c}"><b id="s-${k}">–</b><small>${n}</small></div>`).join('');
+$('#strip').innerHTML = [['s', 'hp', 'CV'], ['s', 'cool', 'acqua'], ['s', 'dpfIn', 'FAP'], ['l', 'g', 'g'], ['l', 'alt', 'quota m'], ['l', 'met', 'fuori']].map(([c, k, n]) => `<div class="${c}"><b id="s-${k}">–</b><small>${n}</small></div>`).join('');
 
 let cells = {}, lastN = 0;
 const ORDER = ['oil', 'spd', 'rpm', 'hp', 'boost', 'cool', 'dpfIn', 'maf', 'load', 'volt', 'rail', 'aKm', 'aDpf', 'aProg', 'aCnt', 'dpfOut'];
@@ -384,7 +385,7 @@ function drawFap(m, t) {
 }
 
 /* pagine */
-function show(p) { document.body.classList.toggle('one', p === 'auto'); for (const b of document.querySelectorAll('nav [data-p]')) { const on = b.dataset.p === p; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#p-' + b.dataset.p).hidden = !on; } scrollTo(0, 0); if (p === 'err') drawErr(); if (p === 'trip') drawTrips(); }
+function show(p) { if (p !== 'auto' && document.body.classList.contains('maps')) maps(false); document.body.classList.toggle('one', p === 'auto'); for (const b of document.querySelectorAll('nav [data-p]')) { const on = b.dataset.p === p; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#p-' + b.dataset.p).hidden = !on; } scrollTo(0, 0); if (p === 'err') drawErr(); if (p === 'trip') drawTrips(); }
 document.querySelectorAll('nav [data-p]').forEach(b => b.onclick = () => show(b.dataset.p));
 const evList = ev => ev.length ? `<ul>${[...ev].reverse().map(e => `<li><time>${esc(C.when(e.t))}</time>${esc(e.text)}</li>`).join('')}</ul>` : '<p>Nessun evento.</p>';
 async function drawErr() {
