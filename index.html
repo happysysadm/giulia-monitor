@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#12100f"><title>Giulia Monitor</title>
+<style>
+:root{--ink:#12100f;--face:#1c1917;--line:#38322d;--txt:#f3ede3;--dim:#a89e92;--red:#e5383b;--amber:#eaa53a;--ok:#74b58a;--num:"DIN Condensed","Avenir Next Condensed","Bahnschrift","Roboto Condensed",sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--txt);font:16px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 16px calc(84px + env(safe-area-inset-bottom))}
+main,#top{max-width:620px;margin:0 auto}
+#top{padding:16px 0 12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:17px;margin:0;font-weight:600}#link{color:var(--dim);font-size:14px;text-align:right}
+#state{border-radius:14px;padding:16px 18px;background:var(--face);border:2px solid var(--line)}
+#state b{display:block;font-size:25px;line-height:1.15;text-wrap:balance}#state span{color:var(--dim);display:block;margin-top:4px}
+#state[data-s="0"]{border-color:var(--ok)}#state[data-s="1"]{border-color:var(--amber)}#state[data-s="2"]{background:var(--red);border-color:var(--red)}#state[data-s="2"] span{color:#fff}
+#fap{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding:12px 18px;border-radius:14px;background:var(--face);border:2px solid var(--line)}#fap span{color:var(--dim);text-align:right;font-size:14px}
+#fap.on{background:var(--amber);border-color:var(--amber);color:var(--ink)}#fap.on span{color:var(--ink)}
+#dials{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+#dials svg{width:100%;display:block}#dials text{fill:var(--txt);text-anchor:middle;font-family:var(--num)}#dials .u{fill:var(--dim);font-size:12px;font-family:inherit}
+.needle{transition:transform .35s ease-out;transform-origin:100px 100px}
+#vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:0 16px}
+.v{border-top:1px solid var(--line);padding:9px 0 7px;min-width:0}.v small{color:var(--dim);display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v strong{font:400 29px/1.1 var(--num);font-variant-numeric:tabular-nums}.v i{font-style:normal;color:var(--dim);font-size:13px;margin-left:4px}.v canvas{width:100%;height:20px;display:block}
+.v.old strong{color:var(--dim)}
+#env{display:grid;gap:12px;margin:0 0 16px}.tile{background:var(--face);border-radius:14px;padding:12px 16px;min-width:0}.tile small{color:var(--dim);font-size:13px}
+.big{font:400 40px/1.1 var(--num);font-variant-numeric:tabular-nums}.pair{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#gbar{position:relative;height:12px;background:var(--line);border-radius:6px;margin:8px 0}#gbar i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--ok)}#gbar i.brk{background:var(--red)}#gbar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--txt)}
+.plot svg{width:100%;display:block;touch-action:pan-y}.plot text{fill:var(--dim);font-size:15px}#check li{display:flex;justify-content:space-between;gap:12px}#check b{white-space:nowrap}#check .no{color:var(--red)}#check .ok{color:var(--ok)}#check span{color:var(--dim);text-align:right}
+@media(orientation:landscape) and (max-height:560px){main,#top{max-width:none}#top{padding:6px 0}#p-auto:not([hidden]){display:grid;grid-template-columns:.85fr 1fr 1.15fr;grid-template-rows:auto auto 1fr;gap:8px 12px;align-items:start}#env{gap:8px}.tile{padding:6px 12px}.tile small{font-size:11px}.big{font-size:27px;white-space:nowrap}#met{font-size:13px}#gbar{height:8px;margin:4px 0}#gpk{display:none}#zp{display:none}#fap b{font-size:14px}#fap span,#state span{font-size:12px}#running button{min-height:40px;padding:0 8px;font-size:14px}#p-auto>*{margin:0}#state{grid-area:1/1;padding:10px 14px}#state b{font-size:20px}#fap{grid-area:2/1;padding:8px 14px}#start,#running{grid-area:3/1}#dials{grid-area:1/2/4/3;grid-template-columns:1fr;gap:4px;justify-items:center}#dials svg{width:min(100%,38vh)}#env{grid-area:1/3/4/4}#check,#vals{grid-column:1/-1}nav button{min-height:38px}body{padding-bottom:60px}}
+button,.btn{font:inherit;font-weight:600;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--face);color:var(--txt);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.go{background:var(--txt);color:var(--ink);border-color:var(--txt)}button:focus-visible,.btn:focus-within,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.row>*{flex:1 1 auto}
+nav{position:fixed;inset:auto 0 0;background:var(--ink);border-top:1px solid var(--line);display:flex;justify-content:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom));gap:8px}
+nav button{flex:1;max-width:200px;border-color:transparent;background:none;color:var(--dim)}nav button[aria-current]{background:var(--face);color:var(--txt)}
+h2{font-size:20px;margin:22px 0 8px}p{margin:8px 0;color:var(--dim);max-width:62ch}
+.code{font:400 46px/1 var(--num);color:var(--red)}ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:11px 0}li time{color:var(--dim);display:block;font-size:13px}
+li button{width:100%;justify-content:space-between;text-align:left;padding:8px 16px;gap:12px}li button span{color:var(--dim);font-weight:400;font-size:14px;text-align:right}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--face);padding:14px;border-radius:12px;max-height:46vh;overflow:auto}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:8px 0}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
+#top button{min-height:38px;padding:0 14px;font-size:14px}#go:not([hidden]){order:10;flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px}#dest{flex:1 1 120px;min-width:0;min-height:38px;padding:0 12px;font:inherit;font-size:16px;color:var(--txt);background:var(--face);border:1px solid var(--line);border-radius:10px}#wz:not([hidden]){flex:1 1 100%;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--txt);color:var(--ink);font-weight:600;text-decoration:none}#gom{flex-basis:100%;color:var(--dim)}.map{position:fixed;background:var(--face)}.map iframe{width:100%;height:100%;border:0;display:block}
+body.maps #p-auto:not([hidden]){display:block}body.maps #p-auto>*{margin:0 0 10px}body.maps #dials{grid-template-columns:1fr 1fr;gap:8px}body.maps #dials svg{width:100%}body.maps #top{flex-wrap:wrap;padding:8px 0}body.maps #link{order:9;flex-basis:100%;text-align:left}body.maps #vals{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}
+body.maps{--w:36vw;padding:0 calc(var(--w) + 10px) 70px}body.maps nav{left:var(--w);right:var(--w);padding:6px}body.maps nav button{padding:0 4px}.map{top:0;bottom:0;width:var(--w)}#mg{left:0}#mw{right:0}
+@media(max-width:700px){body.maps{padding:42vh 12px 84px}body.maps nav{left:0;right:0}.map{bottom:auto;height:41vh;width:50vw}}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+</style></head><body>
+<header id="top"><h1>Giulia Monitor</h1><div id="link" role="status">Non collegata</div><button id="mapr" hidden>Ricentra</button><button id="mapb" aria-pressed="false">Mappe</button><form id="go" hidden><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" required><button>Percorsi</button><a id="wz" class="btn" target="waze" hidden>Percorso Waze</a><small id="gom" role="status"></small></form></header>
+<div class="map" id="mg" hidden></div><div class="map" id="mw" hidden></div>
+<main>
+<section id="p-auto">
+  <div id="state" data-s=""><b>Pronta</b><span>Accendi il quadro e collega il Vgate.</span></div>
+  <div id="fap" role="status" hidden><b></b><span></span></div>
+  <div class="row" id="start"><button class="go" id="connect">Collega la Giulia</button><button id="demo">Prova simulata</button><button id="test">Controlla questo telefono</button></div>
+  <ul id="check" hidden></ul>
+  <div class="row" id="running" hidden><button id="mute" aria-pressed="false">Voce attiva</button><button id="end">Termina viaggio</button></div>
+  <div id="dials"></div>
+  <div id="env">
+    <div class="tile"><div class="pair"><small>Accelerazione e frenata</small><small id="gpk"></small></div><div class="pair"><span class="big"><span id="g">–</span> g</span><small id="gt"></small></div><div id="gbar"><i></i></div><button id="gon" hidden>Attiva il sensore del telefono</button></div>
+    <div class="tile"><div class="pair"><small>Quota sul livello del mare (GPS)</small><small id="zi"></small></div><span class="big"><span id="z">–</span> m</span><div class="plot" id="zp"></div></div>
+    <div class="tile"><small>Meteo qui</small><div id="met">In attesa del GPS</div></div>
+  </div><div id="vals"></div>
+</section>
+<section id="p-err" hidden></section>
+<section id="p-trip" hidden></section>
+</main>
+<nav><button data-p="auto" aria-current="page">Auto</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button></nav>
+<script src="core.js"></script>
+<script>
+'use strict';
+const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
+const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
+const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin'].includes(k) ? 1 : ['gLon', 'gTot'].includes(k) ? 2 : 0;
+
+/* archivio sul telefono */
+const dbp = new Promise((ok, no) => { const r = indexedDB.open('giulia', 1); r.onupgradeneeded = () => { r.result.createObjectStore('trips', { keyPath: 'id' }); r.result.createObjectStore('chunks', { autoIncrement: true }).createIndex('trip', 'trip'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (stores, mode, f) => { const db = await dbp; return new Promise((ok, no) => { const t = db.transaction(stores, mode), r = f(t); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); };
+const trips = async () => (await tx(['trips'], 'readonly', t => t.objectStore('trips').getAll())).sort((a, b) => b.id - a.id);
+const rowsOf = async id => (await tx(['chunks'], 'readonly', t => t.objectStore('chunks').index('trip').getAll(id))).flatMap(c => c.rows).sort((a, b) => a[0] - b[0]);
+const save = (trip, rows) => tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').put(trip); if (rows.length) t.objectStore('chunks').add({ trip: trip.id, rows }); });
+const drop = id => tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').delete(id); t.objectStore('chunks').index('trip').openCursor(id).onsuccess = e => { const c = e.target.result; if (c) { c.delete(); c.continue(); } }; });
+
+/* Bluetooth */
+const U = n => '0000' + n + '-0000-1000-8000-00805f9b34fb', SERV = ['e7810a71-73ae-499d-8c15-faa9aef0c3f2', U('18f0'), U('fff0'), U('ffe0'), U('ae30')];
+class Ble {
+  constructor(dev) { this.dev = dev; }
+  async open() {
+    const g = await this.dev.gatt.connect(); let rx, tx;
+    for (const id of SERV) {
+      let s; try { s = await g.getPrimaryService(id); } catch (e) { continue; }
+      const cs = await s.getCharacteristics();
+      rx = cs.find(c => c.properties.notify || c.properties.indicate); tx = rx && (rx.properties.write || rx.properties.writeWithoutResponse) ? rx : cs.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if (rx && tx) break;
+    }
+    if (!rx || !tx) throw new Error('Questo dispositivo non sembra un adattatore OBD');
+    this.tx = tx; this.buf = ''; const td = new TextDecoder();
+    this.rx && this.rx.removeEventListener('characteristicvaluechanged', this.h);
+    this.h = e => { this.buf += td.decode(e.target.value); if (this.buf.includes('>') && this.done) { const d = this.done, b = this.buf; this.done = null; this.buf = ''; d(b); } };
+    this.rx = rx; rx.addEventListener('characteristicvaluechanged', this.h); await rx.startNotifications();
+  }
+  async send(cmd) {
+    if (!C.allowed(cmd)) throw new Error('Comando bloccato: ' + cmd);
+    this.buf = ''; const data = new TextEncoder().encode(cmd + '\r');
+    let to; const p = new Promise((ok, no) => { to = setTimeout(() => { this.done = null; no(new Error("L'adattatore non risponde")); }, 8000); this.done = b => { clearTimeout(to); ok(b); }; });
+    p.catch(() => { });
+    try {
+    for (let i = 0; i < data.length; i += 20) { const d = data.slice(i, i + 20); if (this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(d); else await this.tx.writeValue(d); }
+    } catch (e) { clearTimeout(to); this.done = null; throw e; } // altrimenti il timer annullerebbe un comando successivo
+    return p;
+  }
+  close() { try { this.dev.gatt.disconnect(); } catch (e) { } }
+}
+
+/* avvisi */
+let ac, muted = false, lock;
+function beep(n) { if (!ac || muted) return; for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g).connect(ac.destination); o.start(ac.currentTime + i * .28); o.stop(ac.currentTime + i * .28 + .16); } }
+function say(t) { if (muted || !t || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; speechSynthesis.speak(u); }
+function unlock() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { } say('Avvisi attivi.'); }
+async function awake() { try { lock = await navigator.wakeLock.request('screen'); return true; } catch (e) { return false; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && T) awake(); });
+
+/* sensori del telefono: quota, g, meteo */
+const coarse = p => [p.coords.latitude.toFixed(2), p.coords.longitude.toFixed(2)]; // circa 1 km: basta al meteo
+async function weather(la, lo) {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&hourly=precipitation_probability&forecast_hours=2&timezone=auto`); if (!r.ok) throw new Error('meteo ' + r.status);
+  const j = await r.json(), c = j.current, n = Math.round; return `${n(c.temperature_2m)} °C, ${C.WMO(c.weather_code)}, vento ${n(c.wind_speed_10m)} km/h (raffiche ${n(c.wind_gusts_10m)}), pioggia fra un'ora ${n(j.hourly.precipitation_probability[1])}%`;
+}
+const motionAsk = () => window.DeviceMotionEvent && DeviceMotionEvent.requestPermission ? DeviceMotionEvent.requestPermission().catch(() => 'denied') : Promise.resolve(window.DeviceMotionEvent ? 'granted' : 'denied');
+function sensors(me) {
+  me.line = []; const off = [], alt = z => { me.rec('alt', z); me.line.push([me.m.km, z, me.now()]); if (me.line.length > 800) me.line = me.line.filter((_, i) => i % 2 === 0); };
+  me.off = () => off.forEach(f => { try { f(); } catch (e) { } }); // un sensore che non si spegne non deve impedire di salvare
+  if (me.src === 'demo') {
+    me.met = '14 °C, sereno, vento 14 km/h (raffiche 36) · simulato'; me.m.meteo.push({ t: me.now(), text: me.met });
+    const i = setInterval(() => { const t = me.now(); alt(140 + 90 * Math.sin(t / 25) + 25 * Math.sin(t / 7)); me.rec('gTot', Math.hypot(me.m.v.gLon || 0, .15 * Math.sin(t / 3))); }, 500); off.push(() => clearInterval(i)); return;
+  }
+  const F = new C.Alt(), G = new C.Gforce(); let tz = 0, tm = 0, tg = 0;
+  if (navigator.geolocation) {
+    const w = navigator.geolocation.watchPosition(p => {
+      const t = me.now(), z = F.feed(p.coords.altitude, p.coords.altitudeAccuracy, t); me.zacc = p.coords.altitudeAccuracy; me.zerr = z === null && !me.line.length ? 'segnale debole' : '';
+      if (z !== null && t - tz >= 2) { tz = t; alt(z); }
+      if (t > tm) { tm = t + 120; weather(...coarse(p)).then(x => { tm = me.now() + 900; me.met = x; me.m.meteo.push({ t: me.now(), text: x }); }, () => { if (!me.met) me.met = 'Non disponibile: riprovo fra 2 minuti'; }); }
+    }, e => { if (e.code === 1) me.zerr = 'GPS non permesso'; else if (!me.line.length) me.zerr = 'cerco il GPS'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+    off.push(() => navigator.geolocation.clearWatch(w));
+  } else me.zerr = 'GPS non disponibile qui';
+  const h = e => { const t = me.now(), g = G.feed(e.acceleration, e.accelerationIncludingGravity, t); if (g !== null && t - tg >= .25) { tg = t; me.rec('gTot', g); } };
+  addEventListener('devicemotion', h); off.push(() => removeEventListener('devicemotion', h));
+  $('#gon').hidden = !(window.DeviceMotionEvent && DeviceMotionEvent.requestPermission); $('#gon').onclick = async () => { const r = await motionAsk(); $('#gon').hidden = r === 'granted'; if (r !== 'granted') $('#gt').textContent = 'sensore non permesso'; };
+}
+function plot(el, p, unit) {
+  if (p.length < 2) { el.innerHTML = ''; return; }
+  const W = 600, H = 170, L = 52, B = 26, zs = p.map(x => x[1]), lo = Math.floor(Math.min(...zs) / 10) * 10, hi = Math.max(lo + 20, Math.ceil(Math.max(...zs) / 10) * 10), a = p[0][0], b = Math.max(a + .01, p[p.length - 1][0]);
+  const X = v => L + (v - a) / (b - a) * (W - L - 6), Y = v => 10 + (hi - v) / (hi - lo) * (H - B - 10), d = p.map(x => X(x[0]).toFixed(1) + ' ' + Y(x[1]).toFixed(1)).join('L');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quota da ${it(Math.min(...zs), 0)} a ${it(Math.max(...zs), 0)} metri">${[lo, (lo + hi) / 2, hi].map(v => `<path d="M${L} ${Y(v)}H${W - 6}" stroke="#38322d"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end">${it(v, 0)}</text>`).join('')}<path d="M${d}L${X(b)} ${Y(lo)}L${L} ${Y(lo)}Z" fill="#74b58a" opacity=".2"/><path d="M${d}" fill="none" stroke="#74b58a" stroke-width="3" stroke-linejoin="round"/><text x="${L}" y="${H - 4}">${it(a, 1)}</text><text x="${W - 6}" y="${H - 4}" text-anchor="end">${it(b, 1)} ${unit}</text></svg>`;
+  return ev => { const r = el.getBoundingClientRect(), v = a + ((ev.clientX - r.left) / r.width * W - L) / (W - L - 6) * (b - a); return p.reduce((m, x) => Math.abs(x[0] - v) < Math.abs(m[0] - v) ? x : m); };
+}
+function drawEnv(m, t) {
+  const g = t - (m.at.gLon || -9) < 5 ? m.v.gLon : null, s = m.st, i = $('#gbar i'), w = Math.min(50, Math.abs(g || 0) * 50 / .6);
+  $('#g').textContent = g == null ? '–' : (g > .005 ? '+' : '') + it(g, 2); i.className = g < 0 ? 'brk' : ''; i.style.left = (g < 0 ? 50 - w : 50) + '%'; i.style.width = w + '%';
+  $('#gpk').textContent = s.gLon ? `massimi ${it(Math.max(0, s.gLon.max), 2)} / ${it(Math.min(0, s.gLon.min), 2)}` : ''; if (m.v.gTot !== undefined) $('#gt').textContent = `telefono, curve incluse: ${it(m.v.gTot, 2)} g`;
+  const old = t - (m.at.alt || -99) > 20; $('#z').textContent = it(m.v.alt, 0); $('#z').style.color = old ? 'var(--dim)' : '';
+  $('#zi').textContent = T.zerr || (m.v.alt === undefined ? 'cerco il GPS' : old ? 'segnale perso' : (T.zacc ? `±${it(T.zacc, 0)} m · ` : '') + `salita ${it(m.up, 0)} m`);
+  const km = m.km > .2; plot($('#zp'), T.line.map(x => [km ? x[0] : (x[2] - T.line[0][2]) / 60, x[1]]), km ? 'km' : 'min'); if (T.met) $('#met').textContent = T.met;
+}
+async function check() {
+  const box = $('#check'); box.hidden = false; box.innerHTML = ''; const mo = motionAsk(); // il permesso va chiesto dentro il tocco
+  const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('nessuna risposta')), ms))]);
+  const row = async (n, f) => { const l = document.createElement('li'); l.innerHTML = `<div>${n}</div><span>provo…</span>`; box.append(l); let ok = true, x; try { x = await f(); } catch (e) { ok = false; x = e.message || 'no'; } l.lastChild.innerHTML = `${esc(x || '')} <b class="${ok ? 'ok' : 'no'}">${ok ? 'funziona' : 'NO'}</b>`; return ok; };
+  const need = (c, m) => { if (!c) throw new Error(m || 'assente'); }; let pos; const all = [];
+  all.push(await row('Bluetooth', async () => { need(navigator.bluetooth, isSecureContext ? 'browser non adatto' : 'serve https'); if (navigator.bluetooth.getAvailability) need(await late(navigator.bluetooth.getAvailability(), 4000), 'spento o non permesso'); }));
+  all.push(await row('Memoria viaggi', async () => { await save({ id: -1, src: 'test', sum: {} }, [[0, 'spd', 1]]); const n = (await rowsOf(-1)).length; await drop(-1); need(n === 1, 'non salva'); }));
+  all.push(await row('GPS e quota', async () => { need(navigator.geolocation); pos = await late(new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, e => no(new Error(e.code === 1 ? 'non permesso' : 'nessun segnale')), { enableHighAccuracy: true, timeout: 20000 })), 40000); need(pos.coords.altitude != null, 'posizione sì, quota no'); return `${it(pos.coords.altitude, 0)} m ±${it(pos.coords.altitudeAccuracy, 0)}`; }));
+  all.push(await row('Meteo', async () => { need(pos, 'serve il GPS'); return late(weather(...coarse(pos)), 10000); }));
+  all.push(await row('Sensore g', async () => { need(await late(mo, 30000) === 'granted', 'non permesso'); await late(new Promise(ok => addEventListener('devicemotion', e => e.accelerationIncludingGravity && e.accelerationIncludingGravity.x != null && ok())), 3000); }));
+  all.push(await row('Schermo sempre acceso', async () => { need(navigator.wakeLock, 'disattiva il blocco automatico'); (await navigator.wakeLock.request('screen')).release(); }));
+  all.push(await row('Voce italiana', async () => { need(window.speechSynthesis); for (let i = 0; i < 10 && !speechSynthesis.getVoices().length; i++) await new Promise(r => setTimeout(r, 200)); need(speechSynthesis.getVoices().some(v => /^it/i.test(v.lang)), 'nessuna voce italiana'); }));
+  all.push(await row('Invio a Claude', async () => { need(navigator.share, 'usa Copia rapporto'); }));
+  const l = document.createElement('li'); l.innerHTML = `<div><b>${all.filter(Boolean).length} su ${all.length}</b></div><span>${all[0] && all[1] ? 'Puoi usarla in auto con questo browser.' : 'Con questo browser non può leggere la Giulia.'}</span>`; box.append(l);
+}
+
+/* mappe: Google a sinistra, Waze a destra. La posizione va a loro solo mentre sono aperte. */
+let mapW = null, mapP = null, mapT = 0, D = null; // D = destinazione
+function mapDraw(la, lo, z) {
+  const q = la.toFixed(5) + ',' + lo.toFixed(5), f = (id, t, u) => { $(id).innerHTML = `<iframe title="${t}" src="${esc(u)}" referrerpolicy="no-referrer"></iframe>`; };
+  mapT = Date.now(); // shortcut: l'indirizzo Google senza chiave non è documentato; se smette, serve la Maps Embed API con chiave
+  f('#mg', 'Google Maps', `https://maps.google.com/maps?${D && mapN ? `saddr=${q}&daddr=${D.q}` : D ? 'q=' + D.q : `${z < 10 ? 'll' : 'q'}=${q}&z=${z}`}&hl=it&output=embed`);
+  f('#mw', 'Waze', `https://embed.waze.com/it/iframe?zoom=${z}&lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}${z < 10 ? '' : '&pin=1'}`);
+}
+function maps(on) {
+  document.body.classList.toggle('maps', on); for (const i of ['#mg', '#mw', '#mapr', '#go']) $(i).hidden = !on;
+  $('#mapb').textContent = on ? 'Chiudi mappe' : 'Mappe'; $('#mapb').setAttribute('aria-pressed', on);
+  if (mapW !== null) navigator.geolocation.clearWatch(mapW); mapW = null;
+  if (!on) { $('#mg').innerHTML = $('#mw').innerHTML = ''; mapP = null; return; }
+  mapDraw(46.5, 2.5, 6); // Francia intera finché non c'è il GPS
+  if (navigator.geolocation) mapW = navigator.geolocation.watchPosition(p => {
+    const { latitude: a, longitude: o } = p.coords, far = mapP && Math.hypot(a - mapP.a, (o - mapP.o) * Math.cos(a * Math.PI / 180)) * 111320;
+    mapN = { a, o }; if (!mapP || (far > 500 && Date.now() - mapT > 30000)) { mapP = mapN; mapDraw(a, o, 15); } // la mappa incorporata non si sposta: va ricaricata
+  }, () => { }, { enableHighAccuracy: true, maximumAge: 1000 });
+}
+let mapN = null;
+$('#mapb').onclick = () => maps(!document.body.classList.contains('maps'));
+$('#mapr').onclick = () => { if (mapN) { mapP = mapN; mapDraw(mapN.a, mapN.o, 15); } };
+/* Waze non fa incorporare i percorsi: sul PC si apre la sua pagina sopra la colonna destra, sul telefono la sua app */
+const phone = matchMedia('(pointer:coarse)').matches;
+const wazeUrl = () => phone ? `https://waze.com/ul?ll=${D.q}&navigate=yes` : `https://www.waze.com/it/live-map/directions?to=ll.${D.q}` + (mapN ? `&from=ll.${mapN.a.toFixed(5)},${mapN.o.toFixed(5)}` : '');
+$('#go').onsubmit = async e => {
+  e.preventDefault(); $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null;
+  try {
+    const near = mapN ? `&lat=${mapN.a.toFixed(1)}&lon=${mapN.o.toFixed(1)}` : '';
+    const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent($('#dest').value) + near); if (!r.ok) throw new Error('ricerca non disponibile');
+    const x = (await r.json()).features[0]; if (!x) throw new Error('indirizzo non trovato');
+    const [o, a] = x.geometry.coordinates, i = x.properties; D = { q: a.toFixed(5) + ',' + o.toFixed(5) };
+    $('#gom').textContent = [i.name, [i.housenumber, i.street].filter(Boolean).join(' '), i.city, i.country].filter(Boolean).join(', ') + (mapN ? '' : ' · senza GPS non so da dove parti') + ' · indirizzi © OpenStreetMap';
+    $('#wz').href = wazeUrl(); $('#wz').hidden = false; if (mapN) { mapP = mapN; mapDraw(mapN.a, mapN.o, 15); } else mapDraw(46.5, 2.5, 6);
+  } catch (x) { $('#gom').textContent = 'Non riesco: ' + x.message; }
+};
+$('#wz').onclick = e => {
+  $('#wz').href = wazeUrl(); if (phone) return; // partenza aggiornata a ogni tocco
+  const w = Math.round(screen.availWidth * .36); if (window.open($('#wz').href, 'waze', `popup,left=${screen.availWidth - w},top=0,width=${w},height=${screen.availHeight}`)) e.preventDefault();
+};
+if (location.hash === '#mappe') maps(true); // segnalibro che apre già le mappe
+
+/* viaggio in corso */
+let T = null;
+const setState = (s, b, x) => { const e = $('#state'); e.dataset.s = s; e.innerHTML = `<b>${esc(b)}</b><span>${esc(x)}</span>`; };
+const knownGet = () => JSON.parse(localStorage.getItem('known') || '[]');
+async function begin(src, io) {
+  const id = Date.now(), m = new C.Monitor(e => { if (e.sev) { beep(e.sev === 2 ? 3 : 1); say(e.say); } T && (T.flash = e.sev === 2 ? Date.now() : T.flash, T.alert = e.sev === 2 ? e : T.alert); drawErr(); });
+  T = { id, src, m, io, pend: [], hist: {}, known: src === 'demo' ? [] : knownGet(), stop: false, rate: 0 };
+  T.now = src === 'demo' ? () => id / 1000 + io.t : () => Date.now() / 1000;
+  T.rec = (k, v) => { const t = T_.now(); m.feed(k, v, t); T_.pend.push([Math.round(t * 100) / 100, k, Math.round(v * 1000) / 1000]); }; const T_ = T; sensors(T); $('#check').hidden = true;
+  $('#start').hidden = true; $('#running').hidden = false; $('#vals').innerHTML = ''; cells = {}; lastN = 0;
+  const lit = await awake(), me = T; if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  if (!lit && src !== 'demo') T.note = 'Questo browser non tiene acceso lo schermo: disattiva il blocco automatico.';
+  let fails = 0;
+  while (!me.stop) {
+    try {
+      if (io.open) { $('#link').textContent = 'Collegamento…'; await io.open(); }
+      me.s = new C.Session(io, {
+        info: i => { me.info = i; m.missing = i.missing; }, value: me.rec,
+        codes: async c => { const f = m.codes(c, me.known, me.now()); if (f.length) { me.known.push(...f); if (src !== 'demo') localStorage.setItem('known', JSON.stringify(me.known)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
+        cycle: () => { fails = 0; me.live = true; if (me.stop) me.s.stop = true; }
+      });
+      await me.s.init(); await me.s.loop(() => me.now() * 1000);
+    } catch (e) {
+      if (me.stop) break;
+      if (me.live) { say('Collegamento perso.'); m.event(me.now(), 'link', 0, 'Collegamento perso: ' + e.message); }
+      me.live = false; me.err = e.message; fails++; $('#link').textContent = 'Riprovo…';
+      if (io.close) io.close(); await new Promise(r => setTimeout(r, Math.min(15000, 2000 * fails)));
+    }
+  }
+}
+async function flush(me = T) { if (!me || !me.pend.length) return; const r = me.pend; me.pend = []; try { await save({ id: me.id, src: me.src, sum: me.m.summary() }, r); me.saveErr = null; } catch (e) { me.pend = r.concat(me.pend); me.saveErr = 'Memoria piena o bloccata: i dati non vengono salvati.'; } }
+setInterval(flush, 5000); addEventListener('pagehide', () => flush());
+async function finish() {
+  const me = T; if (!me) return; me.stop = true; me.off(); if (me.s) me.s.stop = true; if (me.io.close) me.io.close(); await flush(me); T = null; if (lock) { lock.release().catch(() => { }); lock = null; }
+  $('#start').hidden = false; $('#running').hidden = true; $('#fap').hidden = true; $('#link').textContent = 'Non collegata'; setState('', 'Viaggio salvato', 'Lo trovi in Viaggi, pronto per Claude.');
+  if (me.m.n) { show('trip'); openTrip(me.id); }
+}
+$('#connect').onclick = async () => {
+  if (!navigator.bluetooth) return setState(2, 'Bluetooth non disponibile qui', 'Safari non lo permette. Apri questa pagina con BLE Link o Bluefy, gratuiti.');
+  unlock();
+  try { const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERV }); begin('auto', new Ble(d)); }
+  catch (e) { setState('', 'Nessun adattatore scelto', e.message); }
+};
+$('#demo').onclick = () => { unlock(); begin('demo', new C.FakeCar(4)); };
+$('#end').onclick = finish; $('#test').onclick = check;
+$('#mute').onclick = e => { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); e.target.textContent = muted ? 'Voce spenta' : 'Voce attiva'; e.target.setAttribute('aria-pressed', muted); };
+
+/* quadranti */
+const DIAL = [['hp', 'CV stimati', 250, 50, 999], ['dpfIn', 'FAP °C', 700, 100, 500]], A = (v, max) => -130 + 260 * Math.max(0, Math.min(1, v / max));
+const pt = (a, r) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)].map(x => x.toFixed(1));
+$('#dials').innerHTML = DIAL.map(([k, u, max, st, hot]) => { let s = ''; for (let v = 0; v <= max; v += st / 2) { const a = A(v, max), big = v % st === 0; s += `<path d="M${pt(a, 92)}L${pt(a, big ? 80 : 86)}" stroke="${v >= hot ? '#e5383b' : big ? '#f3ede3' : '#6d645b'}" stroke-width="${big ? 2.5 : 1.5}"/>`; if (big && v % (st * 2) === 0 || max === 250 && big) s += `<text x="${pt(a, 67)[0]}" y="${+pt(a, 67)[1] + 5}" font-size="14">${v}</text>`; } return `<svg viewBox="0 0 200 200" role="img" aria-label="${u}"><circle cx="100" cy="100" r="96" fill="#1c1917"/>${s}<g class="needle" id="n-${k}" style="transform:rotate(-130deg)"><path d="M98 104L100 22L102 104Z" fill="#e5383b"/></g><circle cx="100" cy="100" r="7" fill="#e5383b"/><text id="t-${k}" x="100" y="152" font-size="38">–</text><text class="u" x="100" y="170">${u}</text></svg>`; }).join('');
+
+let cells = {}, lastN = 0;
+const ORDER = ['spd', 'rpm', 'boost', 'maf', 'load', 'cool', 'oil', 'volt', 'rail', 'aKm', 'aDpf', 'aProg', 'aCnt', 'dpfOut'];
+function cell(k) {
+  if (cells[k]) return cells[k]; const d = document.createElement('div'), [n, u, x] = C.META[k]; d.className = 'v'; d.style.order = ORDER.includes(k) ? ORDER.indexOf(k) : 50;
+  d.innerHTML = `<small>${esc(n)}${x ? ' · da verificare' : ''}</small><strong></strong><i>${esc(u)}</i><canvas width="280" height="40"></canvas>`; $('#vals').append(d); return cells[k] = { d, s: d.querySelector('strong'), c: d.querySelector('canvas').getContext('2d'), h: [] };
+}
+setInterval(() => {
+  if (!T) return; const m = T.m, t = T.now(); T.rate = m.n - lastN; lastN = m.n;
+  for (const [k] of DIAL) { const v = m.v[k]; if (v === undefined) continue; $('#n-' + k).style.transform = `rotate(${A(v, DIAL.find(d => d[0] === k)[2])}deg)`; $('#t-' + k).textContent = it(v, 0); }
+  for (const k in m.v) { if (['hp', 'dpfIn', 'alt', 'gLon', 'gTot'].includes(k)) continue; const c = cell(k); c.s.textContent = it(m.v[k], dec(k)); c.d.classList.toggle('old', t - m.at[k] > 60);
+    c.h.push(m.v[k]); if (c.h.length > 90) c.h.shift(); const lo = Math.min(...c.h), hi = Math.max(...c.h), x = c.c; x.clearRect(0, 0, 280, 40); x.strokeStyle = '#a89e92'; x.lineWidth = 2; x.beginPath(); c.h.forEach((v, i) => x.lineTo(i * 280 / 89, hi === lo ? 20 : 36 - (v - lo) / (hi - lo) * 32)); x.stroke(); }
+  if (T.live) $('#link').textContent = (T.src === 'demo' ? 'Simulazione · ' : '') + `${Math.max(0, T.rate)} letture/s · ${it(m.km, 1)} km`;
+  drawFap(m, t); drawEnv(m, t);
+  const co = m.last, codes = co ? [...new Set([...co.stored, ...co.pending])] : [];
+  if (T.saveErr) setState(2, 'Dati non salvati', T.saveErr);
+  else if (!T.live) setState(1, T.err ? 'Collegamento perso' : 'Interrogo la centralina…', T.err ? T.err + ' Riprovo da sola.' : 'Pochi secondi.');
+  else if (T.alert && Date.now() - T.flash < 20000) setState(2, T.alert.text, 'Dettagli in Errori.');
+  else if (m.c.regen && m.c.regen.on) setState(1, 'Rigenerazione FAP in corso', 'Se puoi, non spegnere il motore.');
+  else if (codes.length || m.mil) setState(1, codes.length ? 'Codice già noto: ' + codes.join(', ') : 'Spia motore accesa', m.mil ? 'Spia accesa. Nessun errore nuovo.' : 'Spia spenta.');
+  else if (co) setState(0, 'Tutto regolare', T.note || 'Nessun codice. Sto registrando.');
+}, 1000);
+
+function drawFap(m, t) {
+  const e = $('#fap'), g = m.c.regen, seen = m.at.dpfIn !== undefined && t - m.at.dpfIn < 60, on = seen && g && g.on, last = m.regens[m.regens.length - 1]; let a, b;
+  if (!seen) { a = 'Rigenerazione: non so'; b = 'Temperatura FAP non disponibile'; }
+  else if (on) { a = 'RIGENERAZIONE IN CORSO'; b = `da ${it(Math.max(0, t - g.since) / 60, 1)} min · ${it(m.v.dpfIn, 0)} °C`; }
+  else if (m.v.aProg > 0 && m.v.aProg < 100 && t - m.at.aProg < 60) { a = 'Rigenerazione: probabilmente in corso'; b = `centralina ${it(m.v.aProg, 0)}% · ${it(m.v.dpfIn, 0)} °C`; }
+  else if (m.v.dpfIn > 500) { a = 'Rigenerazione: forse sta iniziando'; b = it(m.v.dpfIn, 0) + ' °C'; }
+  else { a = 'Rigenerazione: no'; b = last ? `ultima finita alle ${new Date((last.t + last.min * 60) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : `FAP a ${it(m.v.dpfIn, 0)} °C`; }
+  e.hidden = false; e.classList.toggle('on', !!on); e.children[0].textContent = a; e.children[1].textContent = b;
+}
+
+/* pagine */
+function show(p) { for (const b of document.querySelectorAll('nav button')) { const on = b.dataset.p === p; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#p-' + b.dataset.p).hidden = !on; } scrollTo(0, 0); if (p === 'err') drawErr(); if (p === 'trip') drawTrips(); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.p));
+const evList = ev => ev.length ? `<ul>${[...ev].reverse().map(e => `<li><time>${esc(C.when(e.t))}</time>${esc(e.text)}</li>`).join('')}</ul>` : '<p>Nessun evento.</p>';
+async function drawErr() {
+  const box = $('#p-err'); if (box.hidden) return; let s = T && T.m.summary(), src = T && T.src; if (!s) { const l = (await trips()).find(x => x.src !== 'demo' && x.sum.codes); s = l && l.sum; }
+  if (!s) { box.innerHTML = '<h2>Codici</h2><p>Nessuna lettura ancora. I codici compaiono al primo collegamento.</p>'; return; }
+  const c = s.codes, all = c ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [], f = s.freeze;
+  box.innerHTML = `<h2>Codici</h2>${src === 'demo' ? '<p>Dati simulati, non della tua auto.</p>' : ''}${all.length ? all.map(x => `<div class="code">${esc(x)}</div><p>${x === 'P061A' ? 'Controllo interno della coppia motore. ' : ''}${c.stored.includes(x) ? 'Confermato' : c.pending.includes(x) ? 'In attesa' : 'Permanente'}</p>`).join('') : `<p>${c ? 'Nessun codice nella centralina motore.' : 'Codici non letti.'}</p>`}${c && c.mil !== undefined ? `<p>Spia motore: ${c.mil ? 'accesa' : 'spenta'}</p>` : ''}${c && c.ready ? `<h2>Autodiagnosi</h2><p>Completate: ${esc(c.ready.ok.join(', ') || 'nessuna')}.<br>Non completate: ${esc(c.ready.no.join(', ') || 'nessuna')}.</p>` : ''}
+  ${f ? `<h2>Istante del guasto (${esc(f.dtc)})</h2><dl>${Object.keys(f).filter(k => C.META[k]).map(k => `<dt>${esc(C.META[k][0])}</dt><dd>${it(f[k], dec(k))} ${esc(C.META[k][1])}</dd>`).join('')}</dl>` : ''}<h2>Eventi</h2>${evList(s.ev)}`;
+}
+async function drawTrips() {
+  const l = await trips(), box = $('#p-trip');
+  box.innerHTML = `<h2>Viaggi</h2>${l.length ? `<ul>${l.map(x => `<li><button data-id="${x.id}">${esc(C.when(x.id / 1000).replace(/:\d\d$/, ''))}${x.src === 'demo' ? ' · simulato' : ''}<span>${it(x.sum.km, 0)} km${x.sum.regens.length ? ' · FAP rigenerato' : ''}${x.sum.ev.some(e => e.sev === 2) ? ' · avvisi' : ''}</span></button></li>`).join('')}</ul>` : '<p>Ancora nessun viaggio. Collega la Giulia o importa i log di Car Scanner.</p>'}
+  <div class="row"><label class="btn">Importa CSV di Car Scanner<input type="file" id="imp" accept=".csv,text/csv" multiple style="position:absolute;opacity:0;width:1px"></label></div><p id="impmsg" role="status"></p>`;
+  box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openTrip(+b.dataset.id)); $('#imp').onchange = importa;
+}
+async function importa(e) {
+  let ok = 0; const no = []; 
+  for (const f of e.target.files) {
+    $('#impmsg').textContent = 'Leggo ' + f.name; const b = await f.arrayBuffer(); let x = new TextDecoder().decode(b); if (x.includes('\ufffd')) x = new TextDecoder('windows-1252').decode(b);
+    const d = /(\d{4}-\d\d-\d\d)[_ ](\d\d)-(\d\d)-(\d\d)/.exec(f.name), id = d ? Date.parse(`${d[1]}T${d[2]}:${d[3]}:${d[4]}`) : f.lastModified, rows = C.importCsv(x, id);
+    if (!rows.length) { no.push(f.name); continue; }
+    const m = new C.Monitor(); for (const [t, k, v] of rows) m.feed(k, v, t); await drop(id); await save({ id, src: 'csv', sum: m.summary() }, rows); ok++;
+  }
+  await drawTrips(); $('#impmsg').textContent = `${ok} viaggi importati.` + (no.length ? ' Senza dati leggibili: ' + no.join(', ') : '');
+}
+async function openTrip(id) {
+  const l = await trips(), tr = l.find(x => x.id === id), rows = await rowsOf(id), box = $('#p-trip'); if (!tr) return drawTrips();
+  const txt = C.report(tr, rows, l.filter(x => x.id < id && x.src !== 'demo')), s = tr.sum, name = 'giulia-' + new Date(id).toISOString().slice(0, 16).replace(/[:T]/g, '-'), file = new File([txt], name + '.txt', { type: 'text/plain' });
+  box.innerHTML = `<h2>${esc(C.when(id / 1000).replace(/:\d\d$/, ''))}</h2><p>${it((s.t1 - s.t0) / 60, 0)} minuti, ${it(s.km, 1)} km${tr.src === 'demo' ? '. Dati simulati' : ''}</p>
+  <div class="row"><button class="go" id="share">Invia a Claude</button><button id="copy">Copia rapporto</button></div><p id="msg" role="status"></p>${s.st.alt ? `<h2>Quota</h2><div class="plot" id="tp"></div><p id="tpi">Da ${it(s.st.alt.min, 0)} a ${it(s.st.alt.max, 0)} m s.l.m., salita circa ${it(s.up || 0, 0)} m. Tocca il grafico per leggere un punto.</p>` : ''}${s.st.gLon ? `<p>g massimi: accelerazione ${it(Math.max(0, s.st.gLon.max), 2)}, frenata ${it(Math.min(0, s.st.gLon.min), 2)}</p>` : ''}${s.meteo && s.meteo.length ? `<p>Meteo: ${esc(s.meteo[0].text)}</p>` : ''}<h2>Eventi</h2>${evList(s.ev)}
+  <details><summary>Testo del rapporto</summary><pre>${esc(txt)}</pre></details><div class="row"><button id="csv">Scarica CSV</button><button id="del">Elimina viaggio</button><button id="back">Tutti i viaggi</button></div>`;
+  if ($('#tp')) { const pr = C.profile(rows), at = plot($('#tp'), pr.p, pr.unit); if (at) $('#tp').onpointermove = $('#tp').onpointerdown = e => { const x = at(e); $('#tpi').textContent = `${it(x[0], 1)} ${pr.unit}: ${it(x[1], 0)} m s.l.m.`; }; }
+  const msg = t => $('#msg').textContent = t, copy = () => navigator.clipboard.writeText(txt).then(() => msg('Rapporto copiato: incollalo in una chat di Claude.'), () => msg('Copia non permessa: apri "Testo del rapporto" e selezionalo.'));
+  $('#copy').onclick = copy;
+  $('#share').onclick = () => { if (!navigator.share) return copy(); const d = navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file] } : { text: txt }; navigator.share(d).catch(e => { if (e.name !== 'AbortError') copy(); }); };
+  $('#csv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['"SECONDS";"PID";"VALUE";"UNITS"\n' + rows.map(r => `"${r[0]}";"${C.META[r[1]][0]}";"${r[2]}";"${C.META[r[1]][1]}"`).join('\n')], { type: 'text/csv' })); a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  let sure = false; $('#del').onclick = async e => { if (!sure) { sure = true; e.target.textContent = 'Conferma: elimina per sempre'; return; } await drop(id); drawTrips(); }; $('#back').onclick = drawTrips;
+}
+</script></body></html>
