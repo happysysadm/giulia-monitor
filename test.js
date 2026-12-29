@@ -63,5 +63,7 @@ const run = async (single) => {
     console.log('   g calcolati', S.st.gLon && [S.st.gLon.min, S.st.gLon.max].map(v => v.toFixed(2)), 'Car Scanner', cs.length && [Math.min(...cs), Math.max(...cs)].map(v => v.toFixed(2)), 'quota', S.st.alt && [S.st.alt.min, S.st.alt.max].map(v => v.toFixed(0)), 'salita', S.up.toFixed(0), 'punti', pr.p.length, pr.unit);
     console.log(d[0], 'km', S.km.toFixed(0), 'maf', S.st.maf?.max, 'cool', S.st.cool?.max, 'FAP', S.st.dpfIn?.max, 'rapporto', C.report({ src: 'csv', sum: S }, rows, []).length, S.ev.map(e => C.when(e.t).slice(-8) + ' ' + e.text));
   }
+  { const L = [[5, 43], [5.01, 43], [5.02, 43]], q = C.along(L, 43.001, 5.005), z = C.along(L, 43, 5.03); // a un quarto della strada, 111 m di lato; oltre l'arrivo non resta nulla
+    if (Math.abs(q.off - 111) > 1 || Math.abs(q.left - .75) > .001 || z.left !== 0 || z.off < 700) throw new Error('along ' + JSON.stringify([q, z])); }
   console.log('TUTTO OK');
 })().catch(e => { console.error(e); process.exit(1); });

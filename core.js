@@ -386,6 +386,15 @@ function profile(rows, max = 300) {
   }
   const n = Math.ceil(p.length / max) || 1; return { unit: useKm ? 'km' : 'min', p: p.filter((_, i) => i % n === 0 || i === p.length - 1) };
 }
+// Dove sei lungo un itinerario [[lon, lat], …]: metri di scostamento e parte ancora da fare (0–1)
+function along(line, a, o) {
+  const kx = 111320 * Math.cos(a * Math.PI / 180), ky = 111320, P = line.map(([x, y]) => [(x - o) * kx, (y - a) * ky]); let off = Infinity, at = 0, sum = 0;
+  for (let i = 1; i < P.length; i++) {
+    const [x, y] = P[i - 1], dx = P[i][0] - x, dy = P[i][1] - y, len = Math.hypot(dx, dy), t = len ? Math.max(0, Math.min(1, -(x * dx + y * dy) / len ** 2)) : 0, d = Math.hypot(x + t * dx, y + t * dy);
+    if (d < off) { off = d; at = sum + t * len; } sum += len;
+  }
+  return { off, left: sum ? 1 - at / sum : 0 };
+}
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, importCsv, FakeCar, when, num };
+G.Core = { along, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);
