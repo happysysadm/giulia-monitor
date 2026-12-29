@@ -177,10 +177,10 @@ async function check() {
 /* mappe: Google a sinistra, Waze a destra. La posizione va a loro solo mentre sono aperte. */
 let mapW = null, mapP = null, mapT = 0, D = null; // D = destinazione
 function mapDraw(la, lo, z) {
-  const q = la.toFixed(5) + ',' + lo.toFixed(5), f = (id, t, u) => { $(id).innerHTML = `<iframe title="${t}" src="${esc(u)}" referrerpolicy="no-referrer"></iframe>`; };
+  const q = la.toFixed(5) + ',' + lo.toFixed(5), f = (id, t, u) => { const old = $(id + ' iframe'); if (!old || old.src !== u) $(id).innerHTML = `<iframe title="${t}" src="${esc(u)}" referrerpolicy="no-referrer"></iframe>`; };
   mapT = Date.now(); // shortcut: l'indirizzo Google senza chiave non è documentato; se smette, serve la Maps Embed API con chiave
   f('#mg', 'Google Maps', `https://maps.google.com/maps?${D && mapN ? `saddr=${q}&daddr=${D.q}` : D ? 'q=' + D.q : `${z < 10 ? 'll' : 'q'}=${q}&z=${z}`}&hl=it&output=embed`);
-  f('#mw', 'Waze', `https://embed.waze.com/it/iframe?zoom=${z}&lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}${z < 10 ? '' : '&pin=1'}`);
+  f('#mw', 'Waze', D ? `https://embed.waze.com/it/iframe?zoom=12&lat=${D.q.replace(',', '&lon=')}&pin=1` : `https://embed.waze.com/it/iframe?zoom=${z}&lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}${z < 10 ? '' : '&pin=1'}`);
 }
 function maps(on) {
   document.body.classList.toggle('maps', on); for (const i of ['#mg', '#mw', '#mapr', '#go']) $(i).hidden = !on;
@@ -199,8 +199,10 @@ $('#mapr').onclick = () => { if (mapN) { mapP = mapN; mapDraw(mapN.a, mapN.o, 15
 /* Waze non fa incorporare i percorsi: sul PC si apre la sua pagina sopra la colonna destra, sul telefono la sua app */
 const phone = matchMedia('(pointer:coarse)').matches;
 const wazeUrl = () => phone ? `https://waze.com/ul?ll=${D.q}&navigate=yes` : `https://www.waze.com/it/live-map/directions?to=ll.${D.q}` + (mapN ? `&from=ll.${mapN.a.toFixed(5)},${mapN.o.toFixed(5)}` : '');
+const wazeWin = u => { const w = Math.round(screen.availWidth * .36); return window.open(u, 'waze', `popup,left=${screen.availWidth - w},top=0,width=${w},height=${screen.availHeight}`); };
+$('#dest').oninput = e => { if (!e.target.value && D) { D = null; $('#wz').hidden = true; $('#gom').textContent = ''; if (mapN) mapDraw(mapN.a, mapN.o, 15); else mapDraw(46.5, 2.5, 6); } };
 $('#go').onsubmit = async e => {
-  e.preventDefault(); $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null;
+  e.preventDefault(); const win = phone || !mapN ? null : wazeWin('about:blank'); // va aperta dentro il tocco, prima della ricerca $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null;
   try {
     const near = mapN ? `&lat=${mapN.a.toFixed(1)}&lon=${mapN.o.toFixed(1)}` : '';
     const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent($('#dest').value) + near); if (!r.ok) throw new Error('ricerca non disponibile');
@@ -208,11 +210,12 @@ $('#go').onsubmit = async e => {
     const [o, a] = x.geometry.coordinates, i = x.properties; D = { q: a.toFixed(5) + ',' + o.toFixed(5) };
     $('#gom').textContent = [i.name, [i.housenumber, i.street].filter(Boolean).join(' '), i.city, i.country].filter(Boolean).join(', ') + (mapN ? '' : ' · senza GPS non so da dove parti') + ' · indirizzi © OpenStreetMap';
     $('#wz').href = wazeUrl(); $('#wz').hidden = false; if (mapN) { mapP = mapN; mapDraw(mapN.a, mapN.o, 15); } else mapDraw(46.5, 2.5, 6);
-  } catch (x) { $('#gom').textContent = 'Non riesco: ' + x.message; }
+    if (win) win.location = wazeUrl();
+  } catch (x) { if (win) win.close(); $('#gom').textContent = 'Non riesco: ' + x.message; }
 };
 $('#wz').onclick = e => {
   $('#wz').href = wazeUrl(); if (phone) return; // partenza aggiornata a ogni tocco
-  const w = Math.round(screen.availWidth * .36); if (window.open($('#wz').href, 'waze', `popup,left=${screen.availWidth - w},top=0,width=${w},height=${screen.availHeight}`)) e.preventDefault();
+  if (wazeWin($('#wz').href)) e.preventDefault();
 };
 if (location.hash === '#mappe') maps(true); // segnalibro che apre già le mappe
 
