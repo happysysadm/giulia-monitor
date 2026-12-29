@@ -136,13 +136,13 @@ function ready(b) {
 }
 // Quota GPS: scarta letture imprecise o impossibili, poi filtra pesando la precisione dichiarata dal telefono.
 class Alt {
-  feed(z, acc, t) {
+  feed(z, acc, t, still) {
     if (!Number.isFinite(z) || !Number.isFinite(acc) || acc <= 0 || acc > 25) return null;
     const dt = t - this.t;
     if (!(dt < 30)) { this.x = z; this.p = acc * acc; this.t = t; this.bad = 0; return z; } // primo punto, o uscita da una galleria
     if (Math.abs(z - this.x) > 4 * acc + 15 * dt && ++this.bad < 5) return null;
     if (this.bad >= 5) { this.x = z; this.p = acc * acc; }
-    this.bad = 0; this.p += 4 * Math.max(dt, 0); const k = this.p / (this.p + acc * acc);
+    this.bad = 0; if (!still) this.p += 4 * Math.max(dt, 0); const k = this.p / (this.p + acc * acc);
     this.x += k * (z - this.x); this.p *= 1 - k; this.t = t; return this.x;
   }
 }
@@ -159,7 +159,7 @@ class Gforce {
 
 // Sessione: io.send(cmd) -> testo fino a '>'. Ogni comando passa da allowed().
 class Session {
-  constructor(io, on) { this.io = io; this.on = on; this.sup = new Set(); this.alfa = []; this.batch = 6; this.fail = 0; this.miss = {}; this.bad = {}; this.n = 0; this.stop = false; }
+  constructor(io, on) { this.io = io; this.on = on; this.sup = new Set(); this.alfa = []; this.batch = 6; this.fail = 0; this.miss = {}; this.bad = {}; this.nak = {}; this.n = 0; this.stop = false; }
   async cmd(c) { if (!allowed(c)) throw new Error('Comando bloccato, non è di sola lettura: ' + c); return this.io.send(c); }
   async init() {
     for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP0']) await this.cmd(c);
@@ -178,7 +178,7 @@ class Session {
     const has = l => l.filter(p => this.sup.has(p));
     this.fast = has(FAST); this.med = has(MED); this.slow = has(SLOW);
     this.alfa = this.phys ? Object.keys(ALFA) : [];
-    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, missing: Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
+    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, nak: this.nak, missing: Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
     await this.codes();
   }
   async read(list) {
@@ -209,11 +209,11 @@ class Session {
     return out;
   }
   async alfaRead(d) {
-    const m = parse(await this.cmd('22' + d)).find(x => x.startsWith('62' + d)), A = ALFA[d];
+    const raw = await this.cmd('22' + d), m = parse(raw).find(x => x.startsWith('62' + d)), A = ALFA[d];
     let v = null;
     if (m) { try { v = A[3](bytes(m).slice(3)); } catch (e) { } }
-    if (v !== null && v >= A[4] && v <= A[5]) { this.bad[d] = 0; this.on.value(A[0], v); }
-    else if ((this.bad[d] = (this.bad[d] || 0) + 1) >= 3) this.alfa = this.alfa.filter(x => x !== d); // assente o non plausibile: meglio nessun numero
+    if (v !== null && v >= A[4] && v <= A[5]) { this.bad[d] = 0; delete this.nak[d]; this.on.value(A[0], v); }
+    else if ((this.nak[d] = raw.replace(/[\s>]+/g, ' ').trim().slice(0, 24), this.bad[d] = (this.bad[d] || 0) + 1) >= 3) this.alfa = this.alfa.filter(x => x !== d); // assente o non plausibile: meglio nessun numero
   }
   async loop(now = () => Date.now()) {
     let mi = 0, aq = 0, as = 0, tSlow = 0, tCodes = now();
@@ -256,7 +256,7 @@ class Monitor {
     if (k === 'rpm' && v > 500) this.engT = t;
     if (k === 'map') this.feed('boost', (v - (this.v.baro || 100)) / 100, t);
     if (k === 'spd') this.speed(v, t);
-    if (k === 'alt') { if (this.zr === undefined || v < this.zr) this.zr = v; else if (v - this.zr >= 5) { this.up += v - this.zr; this.zr = v; } } // salita: solo gradini da 5 m, non il rumore
+    if (k === 'alt') { if (this.zr === undefined || v < this.zr || this.still(t)) this.zr = v; else if (v - this.zr >= 5) { this.up += v - this.zr; this.zr = v; } } // salita: solo gradini da 5 m, non il rumore
     if (k === 'maf') this.feed('hp', v * 1.2, t); // stessa stima di "Power from MAF": indicativa
     const f = (x, d = 0) => x.toFixed(d).replace('.', ',');
     if (k === 'dpfIn') {
@@ -274,6 +274,7 @@ class Monitor {
     }
     if (k === 'load' && this.hold('full', v >= 95 && (this.v.spd || 0) > 100, v < 70, t, 15) === 'on') this.event(t, 'full', 0, `Pieno carico prolungato a ${f(this.v.spd)} km/h`);
   }
+  still(t) { return this.v.spd === 0 && t - this.at.spd < 10; }
   // g dalla pendenza della velocità su 1,5 s (la centralina dà 1 km/h di risoluzione) e tempo 0-100
   speed(v, t) {
     const q = this.sp, l = q[q.length - 1]; if (l && t <= l[0]) return; if (l && t - l[0] > 1.5) q.length = 0;
@@ -292,12 +293,13 @@ class Monitor {
   codes(c, known, t) {
     const all = [...new Set([...c.stored, ...c.pending, ...c.permanent])], fresh = all.filter(x => !known.includes(x));
     if (this.mil !== undefined && c.mil !== undefined && this.mil !== c.mil) this.event(t, 'mil', c.mil ? 2 : 1, c.mil ? 'Spia motore ACCESA' : 'Spia motore spenta', c.mil ? 'Attenzione. Si è accesa la spia motore.' : 'La spia motore si è spenta.');
-    for (const x of fresh) this.event(t, 'dtc', 2, `Nuovo codice ${x}${c.stored.includes(x) ? ' (confermato)' : c.pending.includes(x) ? ' (in attesa)' : ' (permanente)'}`, 'Nuovo codice errore: ' + x.split('').join(' '));
+    const old = !this.last; // alla prima lettura il codice c'era già: non è successo adesso
+    for (const x of fresh) this.event(t, 'dtc', old && !c.mil ? 1 : 2, `${old ? 'Codice già in memoria' : 'Nuovo codice'} ${x}${c.stored.includes(x) ? ' (confermato)' : c.pending.includes(x) ? ' (in attesa)' : ' (permanente)'}`, (old ? 'Codice già in memoria: ' : 'Nuovo codice errore: ') + x.split('').join(' '));
     if (c.mil !== undefined) this.mil = c.mil;
     this.last = c;
     return fresh;
   }
-  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: this.ev, regens: this.regens, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [] }; }
+  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: this.ev, regens: this.regens, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null }; }
 }
 
 const num = (x, d) => x == null || !Number.isFinite(x) ? '' : (+x.toFixed(d === undefined ? (Math.abs(x) < 20 ? 2 : 0) : d)).toString();
@@ -320,6 +322,10 @@ function report(trip, rows, others) {
   L.push('\n# Codici\n' + (c ? `Spia: ${c.mil === undefined ? 'non letta' : c.mil ? 'ACCESA' : 'spenta'}. Confermati: ${c.stored.join(' ') || 'nessuno'}. In attesa: ${c.pending.join(' ') || 'nessuno'}. Permanenti: ${c.permanent.join(' ') || 'nessuno o non letti'}` : 'Non letti in questo viaggio'));
   if (c && c.ready) L.push(`Autodiagnosi completate: ${c.ready.ok.join(', ') || 'nessuna'}. Non completate: ${c.ready.no.join(', ') || 'nessuna'}`);
   if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.join(', '));
+  if (s.alfa) { // risposte grezze raggruppate: servono a capire se la centralina rifiuta o non sente
+    const by = {}; for (const d in s.alfa.nak) (by[s.alfa.nak[d] || 'vuota'] = by[s.alfa.nak[d] || 'vuota'] || []).push(d);
+    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : 'NON accettato'}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
+  }
   if (s.meteo && s.meteo.length) L.push('\n# Meteo (Open-Meteo, zona)\n' + s.meteo.map(x => `+${num((x.t - s.t0) / 60, 0)} min: ${x.text}`).join('\n'));
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);
   if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));

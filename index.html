@@ -45,7 +45,6 @@ h2{font-size:21px;font-weight:400;margin:22px 2px 8px}p{margin:8px 2px;color:#cd
 .keys{padding:0}.keys li{border:0;padding:0 0 8px}.keys button{width:100%;min-height:52px;justify-content:space-between;text-align:left;gap:12px}.keys span{color:var(--dim);font-size:14px;text-align:right}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:14px 16px;margin:10px 0;max-height:46vh;overflow:auto}summary{cursor:pointer;padding:10px 2px}
 dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:8px 0;padding:14px 18px}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
-#car p{flex-basis:100%;margin:0;font-size:14px}#car p:empty{display:none}#car input{flex:1 1 90px}
 #go{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px}#go>*{min-height:38px}#go button,#wz{padding:0 14px;font-size:15px}#dest{flex:1 1 100px}#gom{flex:1 1 100%;min-width:0;min-height:0!important;color:#cdd0d4;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gom:empty{display:none}
 /* mappe: si prendono lo schermo, resta un solo strumento. In orizzontale una colonna al centro, in verticale una fascia sotto */
 .map{position:fixed;background:#111}.map iframe{width:100%;height:100%;border:0;display:block}#mm{height:100%;font:12px/1.4 var(--din)}.me{width:18px;height:18px;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 1px 6px rgba(0,0,0,.4)}
@@ -78,17 +77,15 @@ body.maps #state:has(~#start:not([hidden])) span{display:none}#s-cool::after,#s-
 <section id="p-err" hidden></section>
 <section id="p-trip" hidden></section>
 <section id="p-more" hidden>
-  <div class="row" id="running" hidden><button class="go" id="end">Termina viaggio</button><button id="mute" aria-pressed="false">Voce attiva</button></div>
+  <div class="row" id="running" hidden><button class="go" id="end">Termina viaggio</button><button id="mute">Avvisi a voce: sì</button></div>
   <h2>Come si usa</h2>
-  <ol><li>Inserisci il Vgate nella presa OBD e accendi il quadro.</li><li>Apri questa pagina in Bluefy: Safari non può usare il Bluetooth.</li><li>In Auto tocca Collega la Giulia e scegli il Vgate.</li><li>Tieni Bluefy aperto davanti: se passi a un'altra app la lettura può fermarsi.</li></ol>
+  <ol><li>Inserisci il Vgate nella presa OBD e accendi il quadro.</li><li>Apri questa pagina in Bluefy: Safari non può usare il Bluetooth.</li><li>In Auto tocca Collega la Giulia e scegli il Vgate.</li><li>Lascia Bluefy davanti: se passi a un'altra app la lettura si ferma, e riprende da sola quando torni. Waze e Google Maps aprili dallo schermo dell'auto, non dall'iPhone.</li></ol>
   <h2>Questo telefono</h2>
   <div class="row"><button id="test">Controlla se è tutto a posto</button></div><ul id="check" hidden></ul>
-  <h2>CarPlay, esperimento</h2>
-  <form class="row" id="car"><input id="radio" type="search" placeholder="Radio" aria-label="Radio da ascoltare"><button id="cp" aria-pressed="false">Mostra su CarPlay</button><p id="cpm" role="status"></p></form>
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?5"></script><script src="gauge.js?4"></script>
+<script src="core.js?6"></script><script src="gauge.js?6"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -124,7 +121,7 @@ class Ble {
   async send(cmd) {
     if (!C.allowed(cmd)) throw new Error('Comando bloccato: ' + cmd);
     this.buf = ''; const data = new TextEncoder().encode(cmd + '\r');
-    let to; const p = new Promise((ok, no) => { to = setTimeout(() => { this.done = null; no(new Error("L'adattatore non risponde")); }, 8000); this.done = b => { clearTimeout(to); ok(b); }; });
+    let to; const p = new Promise((ok, no) => { const ko = this.ko = () => { clearTimeout(to); this.done = null; no(new Error("L'adattatore non risponde a " + cmd)); }; to = setTimeout(ko, 8000); this.done = b => { clearTimeout(to); ok(b); }; });
     p.catch(() => { });
     try {
     for (let i = 0; i < data.length; i += 20) { const d = data.slice(i, i + 20); if (this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(d); else await this.tx.writeValue(d); }
@@ -140,7 +137,10 @@ function beep(n) { if (!ac || muted) return; for (let i = 0; i < n; i++) { const
 function say(t) { if (muted || !t || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; speechSynthesis.speak(u); }
 function unlock() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { } say('Avvisi attivi.'); }
 async function awake() { try { lock = await navigator.wakeLock.request('screen'); return true; } catch (e) { return false; } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && T) awake(); });
+document.addEventListener('visibilitychange', () => { // iOS ferma pagina e Bluetooth quando cambi app: al ritorno ci si ricollega senza aspettare
+  if (!T) return; if (document.hidden) { T.gone = Date.now(); return; }
+  awake(); if (Date.now() - (T.gone || Date.now()) < 1500) return; T.back = Date.now(); if (T.io.done) T.io.ko(); if (T.go) T.go();
+});
 
 /* sensori del telefono: quota, g, meteo */
 const coarse = p => [p.coords.latitude.toFixed(2), p.coords.longitude.toFixed(2)]; // circa 1 km: basta al meteo
@@ -159,7 +159,7 @@ function sensors(me) {
   const F = new C.Alt(), G = new C.Gforce(); let tz = 0, tm = 0, tg = 0;
   if (navigator.geolocation) {
     const w = navigator.geolocation.watchPosition(p => {
-      const t = me.now(), z = F.feed(p.coords.altitude, p.coords.altitudeAccuracy, t); me.zacc = p.coords.altitudeAccuracy; me.zerr = z === null && !me.line.length ? 'segnale debole' : '';
+      const t = me.now(), z = F.feed(p.coords.altitude, p.coords.altitudeAccuracy, t, me.m.still(t)); me.zacc = p.coords.altitudeAccuracy; me.zerr = z === null && !me.line.length ? 'segnale debole' : '';
       if (z !== null && t - tz >= 2) { tz = t; alt(z); }
       if (t > tm) { tm = t + 120; weather(...coarse(p)).then(x => { tm = me.now() + 900; me.met = x; me.m.meteo.push({ t: me.now(), text: x }); }, () => { if (!me.met) me.met = 'Non disponibile: riprovo fra 2 minuti'; }); }
     }, e => { if (e.code === 1) me.zerr = 'GPS non permesso'; else if (!me.line.length) me.zerr = 'cerco il GPS'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
@@ -288,18 +288,19 @@ async function begin(src, io) {
   let fails = 0;
   while (!me.stop) {
     try {
-      if (io.open) { $('#link').textContent = 'Collegamento…'; await io.open(); }
+      if (io.open) { $('#link').textContent = 'Collegamento…'; await Promise.race([io.open(), new Promise((_, no) => { me.go = () => no(new Error('Collegamento interrotto')); setTimeout(me.go, 20000); })]); }
       me.s = new C.Session(io, {
-        info: i => { me.info = i; m.missing = i.missing; }, value: me.rec,
+        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, nak: i.nak }; }, value: me.rec,
         codes: async c => { const f = m.codes(c, me.known, me.now()); if (f.length) { me.known.push(...f); if (src !== 'demo') localStorage.setItem('known', JSON.stringify(me.known)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
         cycle: () => { fails = 0; me.live = true; if (me.stop) me.s.stop = true; }
       });
       await me.s.init(); await me.s.loop(() => me.now() * 1000);
     } catch (e) {
       if (me.stop) break;
-      if (me.live) { say('Collegamento perso.'); m.event(me.now(), 'link', 0, 'Collegamento perso: ' + e.message); }
-      me.live = false; me.err = e.message; fails++; $('#link').textContent = 'Riprovo…';
-      if (io.close) io.close(); await new Promise(r => setTimeout(r, Math.min(15000, 2000 * fails)));
+      const bg = document.hidden || Date.now() - (me.back || 0) < 12000; // colpa del cambio di app, non dell'adattatore
+      if (me.live) { if (!bg) say('Collegamento perso.'); m.event(me.now(), 'link', 0, bg ? "Lettura interrotta: sull'iPhone c'era un'altra app davanti" : 'Collegamento perso: ' + e.message); }
+      me.live = false; me.err = bg ? "C'era un'altra app davanti." : e.message; fails = bg ? 0 : fails + 1; $('#link').textContent = 'Riprovo…';
+      if (io.close) io.close(); await new Promise(r => { me.go = r; setTimeout(r, Math.min(15000, document.hidden ? 5000 : 300 + 2000 * fails)); });
     }
   }
 }
@@ -320,46 +321,8 @@ $('#connect').onclick = async () => {
 };
 $('#demo').onclick = () => { unlock(); begin('demo', new C.FakeCar(4)); };
 $('#end').onclick = finish; $('#test').onclick = check;
-$('#mute').onclick = e => { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); e.target.textContent = muted ? 'Voce spenta' : 'Voce attiva'; e.target.setAttribute('aria-pressed', muted); };
+$('#mute').onclick = e => { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); e.target.textContent = 'Avvisi a voce: ' + (muted ? 'no' : 'sì'); };
 
-/* CarPlay: la schermata "In riproduzione" mostra titolo e immagine di ciò che suona. Suoniamo noi (silenzio o radio) e l'immagine sono i dati. */
-const CP = { au: null, on: false, page: 0, radio: null, sig: '', cv: null }, MS = navigator.mediaSession;
-const PAGES = [['Motore', ['hp', 'cool', 'oil']], ['Filtro FAP', ['dpfIn', 'aDpf', 'aKm']], ['Viaggio', ['spd', 'alt', 'volt']]];
-function hush() { // 30 s di quasi silenzio: con silenzio digitale puro iOS può ignorare l'audio
-  const n = 240000, b = new Uint8Array(44 + n), d = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt());
-  w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true);
-  for (let i = 0; i < n; i++) b[44 + i] = i % 400 ? 128 : 129; return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-}
-function cpDraw() {
-  if (!CP.on || !MS) return; const [name, ks] = PAGES[CP.page];
-  const st = $('#state'), head = T ? st.querySelector('b').textContent : 'Giulia non collegata', col = { 1: '#ffab2e', 2: '#ff2d2a' }[T ? st.dataset.s : ''] || '';
-  const vals = ks.map(k => [it(fresh(k), dec(k)), C.META[k][1]]), line = vals.map(v => `${v[0]} ${v[1]}`).join(' · '), sig = head + name + line; if (sig === CP.sig) return; CP.sig = sig;
-  const S = Gauge.COVERS[CP.page]; if (!Gauge.ready(S)) { CP.sig = ''; return; }
-  const c = CP.cv = CP.cv || Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
-  Gauge.paint(c.getContext('2d'), { S, s: 512 / S.W }, ks.map((k, i) => ({ f: Gauge.frac(k, fresh(k)), txt: vals[i][0] })), lit(), col);
-  MS.metadata = new MediaMetadata({ title: head, artist: line, album: CP.radio ? CP.radio.name : 'Giulia Monitor · ' + name, artwork: [{ src: c.toDataURL('image/png'), sizes: '512x512', type: 'image/png' }] });
-}
-async function cpPlay(u, loop) { CP.au.loop = loop; CP.au.src = u; await CP.au.play(); }
-function cpRadio() { // galleria o rete persa: torna il quasi silenzio, così i dati restano, e riprova
-  const s = CP.radio; if (!CP.on || !s) return;
-  cpPlay(s.url_resolved, false).then(() => { $('#cpm').textContent = 'Radio: ' + s.name; CP.sig = ''; }, e => { if (CP.radio === s && e.name !== 'AbortError') cpLost(); });
-}
-function cpLost() { if (!CP.on || !CP.radio || CP.au.src === CP.hush) return; $('#cpm').textContent = CP.radio.name + ' non si sente: riprovo.'; cpPlay(CP.hush, true).catch(() => { }); clearTimeout(CP.to); CP.to = setTimeout(cpRadio, 10000); }
-function cpStop() { CP.on = false; CP.radio = null; clearTimeout(CP.to); if (CP.au) { CP.au.pause(); CP.au.removeAttribute('src'); CP.au.load(); } if (MS) { MS.metadata = null; MS.playbackState = 'none'; } $('#cp').textContent = 'Mostra su CarPlay'; $('#cp').setAttribute('aria-pressed', false); $('#cpm').textContent = ''; }
-$('#car').onsubmit = async e => {
-  e.preventDefault(); if (CP.on) return cpStop(); if (!MS) { $('#cpm').textContent = 'Questo browser non lo permette.'; return; }
-  CP.on = true; CP.sig = ''; CP.page = 0; $('#cp').textContent = 'Togli da CarPlay'; $('#cp').setAttribute('aria-pressed', true); CP.hush = CP.hush || hush();
-  if (!CP.au) { CP.au = new Audio(); CP.au.onended = CP.au.onerror = cpLost; }
-  const turn = d => () => { CP.page = (CP.page + d + PAGES.length) % PAGES.length; cpDraw(); };
-  for (const [a, f] of [['play', () => CP.au.play()], ['pause', () => CP.au.pause()], ['nexttrack', turn(1)], ['previoustrack', turn(-1)]]) try { MS.setActionHandler(a, f); } catch (x) { }
-  try { await cpPlay(CP.hush, true); } catch (x) { cpStop(); $('#cpm').textContent = 'Audio non permesso: ' + x.message; return; } // prima il silenzio, dentro il tocco: poi iOS lascia cambiare sorgente
-  $('#cpm').textContent = 'Attivo: apri "In riproduzione" su CarPlay.'; cpDraw(); const q = $('#radio').value.trim(); if (!q) return;
-  try {
-    const r = await fetch('https://all.api.radio-browser.info/json/stations/search?limit=1&hidebroken=true&is_https=true&order=clickcount&reverse=true&name=' + encodeURIComponent(q)); if (!r.ok) throw new Error('catalogo radio non disponibile');
-    const s = (await r.json())[0]; if (!s) throw new Error('radio non trovata'); if (CP.on) { CP.radio = s; cpRadio(); }
-  } catch (x) { if (CP.on) $('#cpm').textContent = 'Solo dati, senza radio: ' + x.message; }
-};
-setInterval(cpDraw, 3000);
 
 /* quadranti */
 const cv = $('#dials canvas'), still = matchMedia('(prefers-reduced-motion:reduce)'), POS = {}; let moving = 0, sweep = 0, V = null;

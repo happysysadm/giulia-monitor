@@ -20,7 +20,7 @@ const run = async (single) => {
     for (const t of ['regen', 'regenEnd', 'dtc', 'mil']) assert.strictEqual(types.filter(x => x === t).length, 1, t + ' ' + types);
     assert.strictEqual(m.fz.dtc, 'P061A'); assert.strictEqual(m.last.stored[0], 'P061A'); assert(m.fz.rpm > 500);
     assert(s.alfa.length === 4, 'DID assenti scartati');
-    const r = C.report({ src: 'demo', sum: m.summary() }, rows, []); assert(/P061A/.test(r) && /Scatola nera/.test(r) && !/NaN|undefined|Infinity/.test(r));
+    const r = C.report({ src: 'demo', sum: m.summary() }, rows, []); assert(s.nak['3810'] === '7F2231' && !s.nak['18E4'] && /P061A/.test(r) && /Scatola nera/.test(r) && !/NaN|undefined|Infinity/.test(r));
     console.log(single ? 'singole' : 'multiple', 'letture', m.n, 'in', car.t.toFixed(0), 's; rapporto', r.length, 'caratteri');
   }
   const m = new C.Monitor(); m.feed('rpm', 900, 0); for (let t = 0; t < 90; t++) { m.feed('rpm', 900, t); m.feed('volt', 11.9, t); m.feed('cool', 110, t); } assert.deepStrictEqual(m.ev.map(e => e.type), ['cool', 'volt']);
@@ -28,6 +28,9 @@ const run = async (single) => {
   assert.deepStrictEqual(C.ready([0x41, 1, 0x81, 0x2B, 0xC1, 0x40]), { ok: ['mancate accensioni', 'catalizzatore', 'EGR'], no: ['alimentazione', 'FAP'] });
   const al = new C.Alt(); let z; for (let t = 0; t < 60; t++) z = al.feed(100 + (t % 2 ? 4 : -4), 5, t); assert(Math.abs(z - 100) < 3, 'filtra ' + z);
   assert.strictEqual(al.feed(900, 5, 61), null); assert.strictEqual(al.feed(100, 80, 62), null); assert.strictEqual(al.feed(100, null, 62), null);
+  { const f = new C.Alt(), M = new C.Monitor(); let lo = 1e9, hi = 0; for (let t = 0; t < 300; t++) { M.feed('spd', 0, t); const z = f.feed(60 + 12 * Math.sin(t / 20), 5, t, M.still(t)); M.feed('alt', z, t); if (t > 120) { lo = Math.min(lo, z); hi = Math.max(hi, z); } } // auto ferma: niente salita inventata
+    assert.strictEqual(M.up, 0); assert(hi - lo < 4, 'quota da fermo ' + (hi - lo)); for (let t = 300; t < 330; t++) { M.feed('spd', 50, t); M.feed('alt', 60 + (t - 300) * 2, t); } assert(M.up > 45, 'salita ' + M.up); }
+  { const M = new C.Monitor(), k = { stored: ['P061A'], pending: [], permanent: [], mil: false }; M.codes(k, [], 1); M.codes({ ...k, stored: ['P061A', 'P2002'] }, ['P061A'], 20); assert.deepStrictEqual(M.ev.map(e => [e.sev, e.text]), [[1, 'Codice già in memoria P061A (confermato)'], [2, 'Nuovo codice P2002 (confermato)']]); }
   for (let t = 63; t < 68; t++) z = al.feed(300, 5, t); assert(Math.abs(z - 300) < 1, 'si riaggancia ' + z); assert.strictEqual(al.feed(50, 5, 200), 50);
   for (const R of [[0, 0, 1], [0, 1, 0], [.6, 0, .8]]) { // tre montaggi diversi del telefono: stesso risultato, 0,4 g in orizzontale e buche in verticale
     const G = new C.Gforce(), H = [R[2], 0, -R[0]], hl = Math.hypot(...H) || 1, h = R[1] ? [1, 0, 0] : H.map(x => x / hl); let g;
