@@ -1,55 +1,67 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#08080a"><title>Giulia Monitor</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#070708"><title>Giulia Monitor</title>
 <style>
-:root{--ink:#08080a;--face:#16171a;--line:#2b2d32;--txt:#f5f3ee;--dim:#a3a19c;--red:#d9201f;--amber:#ffab2e;--ok:#5fc48a;--panel:linear-gradient(180deg,#212327,#141518 55%,#0e0f11);--lift:inset 0 1px 0 rgba(255,255,255,.11),inset 0 -1px 0 rgba(0,0,0,.6),0 6px 16px rgba(0,0,0,.5);--num:"DIN Condensed","Avenir Next Condensed","Bahnschrift","Roboto Condensed",sans-serif}
+:root{--ink:#070708;--face:#131315;--line:#28282c;--txt:#f2f0ec;--dim:#9c9a97;--red:#d8201c;--amber:#ff9d1e;--ok:#5cc48b;--num:"DIN Condensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed",sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--ink);color:var(--txt);font:16px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 16px calc(84px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--ink);color:var(--txt);font:16px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 16px calc(72px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
 main,#top{max-width:620px;margin:0 auto}
-#top{padding:16px 0 12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-h1{white-space:nowrap;font-size:17px;margin:0;font-weight:600}#link{color:var(--dim);font-size:14px;text-align:right}
-#state{border-radius:14px;padding:14px 18px;background:var(--panel);border:1px solid #000;box-shadow:var(--lift)}
-#state b{display:block;font-size:25px;line-height:1.15;text-wrap:balance}#state span{color:var(--dim);display:block;margin-top:4px}
-#state b::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.45em;vertical-align:.12em;background:#3a3c42;box-shadow:inset 0 1px 2px #000}#state[data-s="0"] b::before{background:var(--ok);box-shadow:0 0 12px var(--ok)}#state[data-s="1"] b::before{background:var(--amber);box-shadow:0 0 12px var(--amber)}#state[data-s="2"]{background:linear-gradient(180deg,#e52a27,#a80f12)}#state[data-s="2"] b::before{background:#fff;box-shadow:0 0 12px #fff}#state[data-s="2"] span{color:#fff}
-#fap{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding:12px 18px;border-radius:14px;background:var(--panel);border:1px solid #000;box-shadow:var(--lift)}#fap span{color:var(--dim);text-align:right;font-size:14px}
-#fap.on{background:linear-gradient(180deg,#ffc05c,#f09a16);color:var(--ink)}#fap.on span{color:var(--ink)}
-#dials{margin:0 0 14px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.75),0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.2)}#dials canvas{width:100%;aspect-ratio:36/29;display:block;border-radius:22px}
+#top{padding:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{white-space:nowrap;font-size:16px;margin:0;font-weight:600}#link{color:var(--dim);font-size:13px;flex:1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--face);color:var(--txt);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.go,#wz{background:var(--red);border-color:var(--red);color:#fff}button:active,.btn:active{filter:brightness(.8)}button:focus-visible,.btn:focus-within,input:focus-visible,summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+input[type=search]{min-width:0;padding:0 12px;min-height:44px;font:inherit;font-size:16px;color:var(--txt);background:#000;border:1px solid var(--line);border-radius:10px;-webkit-appearance:none;appearance:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.row>*{flex:1 1 auto}
+#state{padding:8px 0 8px 14px;border-left:4px solid #3b3b40}#state b{display:block;font-size:19px;line-height:1.2}#state span{color:var(--dim);display:block;font-size:13px;line-height:1.3;margin-top:2px}
+#state[data-s="0"]{border-color:var(--ok)}#state[data-s="1"]{border-color:var(--amber)}#state[data-s="2"]{background:var(--red);border-color:#fff}#state[data-s="2"] span{color:#fff}
+#fap{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;padding:5px 0 5px 14px;border-left:4px solid #3b3b40}#fap b{font-weight:500}#fap span{color:var(--dim);text-align:right;font-size:13px}#fap.on{background:var(--amber);border-color:var(--amber);color:#000}#fap.on b{font-weight:700}#fap.on span{color:#000}
+#dials{position:relative;background:#000}#dials canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}#dials canvas.in{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+#strip{display:none;justify-content:space-around;text-align:center}body.crop #strip{display:flex}#strip b{display:block;font:400 25px/1 var(--num);font-variant-numeric:tabular-nums}#strip small{color:var(--dim);font-size:12px}
 #vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:0 16px}
 .v{border-top:1px solid var(--line);padding:9px 0 7px;min-width:0}.v small{color:var(--dim);display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v strong{font:400 29px/1.1 var(--num);font-variant-numeric:tabular-nums}.v i{font-style:normal;color:var(--dim);font-size:13px;margin-left:4px}.v canvas{width:100%;height:20px;display:block}
 .v.old strong{color:var(--dim)}
-#env{display:grid;gap:12px;margin:0 0 16px}.tile{background:var(--panel);border:1px solid #000;box-shadow:var(--lift);border-radius:14px;padding:12px 16px;min-width:0}.tile small{color:var(--dim);font-size:13px}
+#env{display:grid;gap:10px;margin:10px 0 16px}.tile{background:var(--face);border-radius:12px;padding:12px 16px;min-width:0}.tile small{color:var(--dim);font-size:13px}
 .big{font:400 40px/1.1 var(--num);font-variant-numeric:tabular-nums}.pair{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-#gbar{position:relative;height:12px;background:#050506;box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.08);border-radius:6px;margin:8px 0}#gbar i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--ok)}#gbar i.brk{background:var(--red)}#gbar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--txt)}
-.plot svg{width:100%;display:block;touch-action:pan-y}.plot text{fill:var(--dim);font-size:15px}#check li{display:flex;justify-content:space-between;gap:12px}#check b{white-space:nowrap}#check .no{color:var(--red)}#check .ok{color:var(--ok)}#check span{color:var(--dim);text-align:right}
-@media(orientation:landscape) and (max-height:560px){main,#top{max-width:none}#top{padding:6px 0}#p-auto:not([hidden]){display:grid;grid-template-columns:.8fr 1.25fr 1fr;grid-template-rows:auto auto auto 1fr;gap:8px 12px;align-items:start}#env{gap:8px}.tile{padding:6px 12px}.tile small{font-size:11px}.big{font-size:27px;white-space:nowrap}#met{font-size:13px}#gbar{height:8px;margin:4px 0}#gpk{display:none}#zp{display:none}#fap b{font-size:14px}#fap span,#state span{font-size:12px}#running button{min-height:40px;padding:0 8px;font-size:14px}#p-auto>*{margin:0}#state{grid-area:1/1;padding:10px 14px}#state b{font-size:20px}#fap{grid-area:2/1;padding:8px 14px}#start,#running{grid-area:3/1}#car{grid-area:4/1}#dials{grid-area:1/2/5/3}#env{grid-area:1/3/5/4}#check,#vals{grid-column:1/-1}nav button{min-height:38px}body{padding-bottom:60px}}
-button,.btn{font:inherit;font-weight:600;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid #000;background:var(--panel);box-shadow:var(--lift);color:var(--txt);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-button.go{background:linear-gradient(180deg,#e52a27,#a80f12);color:#fff}button:active,.btn:active{transform:translateY(1px);filter:brightness(.85)}button:focus-visible,.btn:focus-within,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.row>*{flex:1 1 auto}
-nav{position:fixed;inset:auto 0 0;z-index:2;background:linear-gradient(180deg,#17181b,#08080a);border-top:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.09);display:flex;justify-content:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom));gap:8px}
-nav button{flex:1;max-width:200px;border-color:transparent;background:none;box-shadow:none;color:var(--dim)}nav button[aria-current]{background:#050506;box-shadow:inset 0 2px 6px #000,0 1px 0 rgba(255,255,255,.08);color:var(--txt)}
+#gbar{position:relative;height:10px;background:#000;border-radius:5px;margin:8px 0}#gbar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--ok)}#gbar i.brk{background:var(--red)}#gbar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--txt)}
+.plot svg{width:100%;display:block;touch-action:pan-y}.plot text{fill:var(--dim);font-size:15px}#check li{display:flex;justify-content:space-between;gap:12px}#check b{white-space:nowrap}#check .no{color:#ff6a62}#check .ok{color:var(--ok)}#check span{color:var(--dim);text-align:right}
+nav{position:fixed;inset:auto 0 0;z-index:2;background:var(--ink);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));gap:4px}
+nav button{flex:1;max-width:200px;min-height:42px;padding:0 4px;border-color:transparent;background:none;color:var(--dim)}nav button[aria-current]{color:var(--txt);background:var(--face)}
 h2{font-size:20px;margin:22px 0 8px}p{margin:8px 0;color:var(--dim);max-width:62ch}
-.code{font:400 46px/1 var(--num);color:var(--red)}ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:11px 0}li time{color:var(--dim);display:block;font-size:13px}
+.code{font:400 46px/1 var(--num);color:#ff6a62}ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:11px 0}li time{color:var(--dim);display:block;font-size:13px}
 li button{width:100%;justify-content:space-between;text-align:left;padding:8px 16px;gap:12px}li button span{color:var(--dim);font-weight:400;font-size:14px;text-align:right}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--face);padding:14px;border-radius:12px;max-height:46vh;overflow:auto}
 dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:8px 0}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
-#top button{min-height:38px;padding:0 14px;font-size:14px}#go:not([hidden]){order:10;flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px}#car #radio{flex:1 1 160px;min-width:0}#car p{flex-basis:100%;margin:0}#car p:empty{display:none}#radio{padding:0 12px;min-height:44px;font:inherit;font-size:16px;color:var(--txt);background:#050506;border:1px solid #000;box-shadow:inset 0 2px 5px #000,0 1px 0 rgba(255,255,255,.1);border-radius:10px}#dest{flex:1 1 120px;min-width:0;min-height:38px;padding:0 12px;font:inherit;font-size:16px;color:var(--txt);background:#050506;border:1px solid #000;box-shadow:inset 0 2px 5px #000,0 1px 0 rgba(255,255,255,.1);border-radius:10px}#wz:not([hidden]){flex:1 1 100%;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:linear-gradient(180deg,#e52a27,#a80f12);color:#fff;font-weight:600;text-decoration:none}#gom{flex-basis:100%;color:var(--dim)}.map{position:fixed;background:var(--face)}.map iframe{width:100%;height:100%;border:0;display:block}
-body.maps #p-auto:not([hidden]){display:block}body.maps #p-auto>*{margin:0 0 10px}body.maps #top{flex-wrap:wrap;padding:8px 0}body.maps #link{order:9;flex-basis:100%;text-align:left}body.maps #vals{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}
-body.maps{--w:36vw;padding:0 calc(var(--w) + 10px) 70px}body.maps nav{left:var(--w);right:var(--w);padding:6px}body.maps nav button{padding:0 4px}.map{top:0;bottom:0;width:var(--w)}#mg{left:0}#mw{right:0}
-@media(max-width:700px){body.maps{padding:42vh 12px 84px}body.maps nav{left:0;right:0}.map{bottom:auto;height:41vh;width:50vw}}
-</style></head><body>
-<header id="top"><h1>Giulia Monitor</h1><div id="link" role="status">Non collegata</div><button id="mapr" hidden>Ricentra</button><button id="mapb" aria-pressed="false">Mappe</button><form id="go" hidden><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" required><button>Percorsi</button><a id="wz" class="btn" target="waze" hidden>Percorso Waze</a><small id="gom" role="status"></small></form></header>
+#top button{min-height:36px;padding:0 12px;font-size:14px}#go{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 200px;min-width:0}#dest{flex:1 1 90px;min-height:36px}#wz{flex:0 0 auto;min-height:36px;padding:0 12px;font-size:14px}#gom{flex:1 1 60px;min-width:0;align-self:center;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gom:empty{display:none}
+#car p{flex-basis:100%;margin:0;font-size:13px}#car p:empty{display:none}#car input{flex:1 1 90px}
+.map{position:fixed;background:var(--face)}.map iframe{width:100%;height:100%;border:0;display:block}
+/* Auto: tutto in una schermata, il quadro prende lo spazio che resta */
+body.one{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 0}
+body.one #top{width:100%;max-width:none;padding:5px 12px;margin:0}body.one main{flex:1;min-height:0;width:100%;max-width:none}body.one nav{position:static}
+body.one #p-auto{height:100%;display:flex;flex-direction:column;gap:6px;padding-bottom:6px}body.one #dials{flex:1 1 0;min-height:0}body.one #p-auto>:not(#dials){margin:0 12px}
+/* mappe: in verticale sopra, in orizzontale ai lati */
+body.maps{--w:36vw;padding-left:calc(var(--w) + 10px);padding-right:calc(var(--w) + 10px)}body.maps nav{left:var(--w);right:var(--w)}.map{top:0;bottom:0;width:var(--w)}#mg{left:0}#mw{right:0}
+body.maps h1,body.maps #link,body.maps.one #running,body.maps.one #car,body.maps.one #fap:not(.on),body.maps.one #test{display:none}body.maps.one{padding-left:var(--w);padding-right:var(--w)}
+@media(orientation:landscape){body.one:not(.maps) #p-auto{display:grid;grid-template-columns:1fr minmax(270px,30vw);grid-template-rows:repeat(5,auto) minmax(0,1fr);gap:8px 16px}body.one:not(.maps) #dials{grid-area:1/1/7/2;height:100%}body.one:not(.maps) #p-auto>:not(#dials){grid-column:2;margin:0 12px 0 0}}
+@media(orientation:landscape) and (max-height:500px){body.maps{--w:30vw}body.maps.one nav{display:none}body.one #p-auto{gap:6px 14px!important}#state{padding-top:4px;padding-bottom:4px}#state b{font-size:17px}#running button,#car button{padding:0 8px;font-size:14px}button,input[type=search]{min-height:36px!important}}
+@media(orientation:portrait){body.maps,body.maps.one{--w:50vw;padding:calc(env(safe-area-inset-top) + 34vh) 12px 72px}body.maps.one{padding:calc(env(safe-area-inset-top) + 34vh) 0 0}body.maps nav{left:0;right:0}.map{top:env(safe-area-inset-top);bottom:auto;height:34vh}}
+body.maps #top{gap:6px;align-items:flex-start;flex-wrap:nowrap}body.maps #go{order:-1}body.maps #mapr,body.maps #mapb{padding:0;width:36px;flex:none}
+</style></head><body class="one">
+<header id="top"><h1>Giulia Monitor</h1><div id="link" role="status">Non collegata</div><button id="mapr" aria-label="Ricentra le mappe" title="Ricentra" hidden>◎</button><button id="mapb" aria-pressed="false">Mappe</button><form id="go" hidden><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" required><button>Percorsi</button><a id="wz" class="btn" target="waze" hidden>Percorso Waze</a><small id="gom" role="status"></small></form></header>
 <div class="map" id="mg" hidden></div><div class="map" id="mw" hidden></div>
 <main>
 <section id="p-auto">
-  <div id="dials"><canvas role="img" aria-label="Quadro strumenti: giri, velocità, potenza, turbo, acqua, filtro. Gli stessi valori sono scritti sotto."></canvas></div>
+  <div id="dials"><canvas role="img" aria-label="Quadro strumenti: giri, velocità, cavalli, acqua, filtro. Gli stessi valori sono scritti in Dati."></canvas></div>
+  <div id="strip"></div>
   <div id="state" data-s=""><b>Pronta</b><span>Accendi il quadro e collega il Vgate.</span></div>
   <div id="fap" role="status" hidden><b></b><span></span></div>
   <div class="row" id="start"><button class="go" id="connect">Collega la Giulia</button><button id="demo">Prova simulata</button><button id="test">Controlla questo telefono</button></div>
-  <ul id="check" hidden></ul>
   <div class="row" id="running" hidden><button id="mute" aria-pressed="false">Voce attiva</button><button id="end">Termina viaggio</button></div>
   <form class="row" id="car"><input id="radio" type="search" placeholder="Radio, se vuoi" aria-label="Radio da ascoltare"><button id="cp" aria-pressed="false">Mostra su CarPlay</button><p id="cpm" role="status"></p></form>
+</section>
+<section id="p-data" hidden>
+  <ul id="check" hidden></ul>
   <div id="env">
     <div class="tile"><div class="pair"><small>Accelerazione e frenata</small><small id="gpk"></small></div><div class="pair"><span class="big"><span id="g">–</span> g</span><small id="gt"></small></div><div id="gbar"><i></i></div><button id="gon" hidden>Attiva il sensore del telefono</button></div>
     <div class="tile"><div class="pair"><small>Quota sul livello del mare (GPS)</small><small id="zi"></small></div><span class="big"><span id="z">–</span> m</span><div class="plot" id="zp"></div></div>
@@ -59,7 +71,7 @@ body.maps{--w:36vw;padding:0 calc(var(--w) + 10px) 70px}body.maps nav{left:var(-
 <section id="p-err" hidden></section>
 <section id="p-trip" hidden></section>
 </main>
-<nav><button data-p="auto" aria-current="page">Auto</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button></nav>
+<nav><button data-p="auto" aria-current="page">Auto</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button></nav>
 <script src="core.js"></script><script src="gauge.js"></script>
 <script>
 'use strict';
@@ -157,7 +169,7 @@ function drawEnv(m, t) {
   const km = m.km > .2; plot($('#zp'), T.line.map(x => [km ? x[0] : (x[2] - T.line[0][2]) / 60, x[1]]), km ? 'km' : 'min'); if (T.met) $('#met').textContent = T.met;
 }
 async function check() {
-  const box = $('#check'); box.hidden = false; box.innerHTML = ''; const mo = motionAsk(); // il permesso va chiesto dentro il tocco
+  const box = $('#check'); show('data'); box.hidden = false; box.innerHTML = ''; const mo = motionAsk(); // il permesso va chiesto dentro il tocco
   const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('nessuna risposta')), ms))]);
   const row = async (n, f) => { const l = document.createElement('li'); l.innerHTML = `<div>${n}</div><span>provo…</span>`; box.append(l); let ok = true, x; try { x = await f(); } catch (e) { ok = false; x = e.message || 'no'; } l.lastChild.innerHTML = `${esc(x || '')} <b class="${ok ? 'ok' : 'no'}">${ok ? 'funziona' : 'NO'}</b>`; return ok; };
   const need = (c, m) => { if (!c) throw new Error(m || 'assente'); }; let pos; const all = [];
@@ -182,7 +194,7 @@ function mapDraw(la, lo, z) {
 }
 function maps(on) {
   document.body.classList.toggle('maps', on); for (const i of ['#mg', '#mw', '#mapr', '#go']) $(i).hidden = !on;
-  $('#mapb').textContent = on ? 'Chiudi mappe' : 'Mappe'; $('#mapb').setAttribute('aria-pressed', on);
+  $('#mapb').textContent = on ? '✕' : 'Mappe'; $('#mapb').setAttribute('aria-label', on ? 'Chiudi mappe' : 'Mappe'); $('#mapb').setAttribute('aria-pressed', on);
   if (mapW !== null) navigator.geolocation.clearWatch(mapW); mapW = null;
   if (!on) { $('#mg').innerHTML = $('#mw').innerHTML = ''; mapP = null; return; }
   mapDraw(46.5, 2.5, 6); // Francia intera finché non c'è il GPS
@@ -273,12 +285,12 @@ function hush() { // 30 s di quasi silenzio: con silenzio digitale puro iOS può
   for (let i = 0; i < n; i++) b[44 + i] = i % 400 ? 128 : 129; return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
 function cpDraw() {
-  if (!CP.on || !MS) return; const m = T && T.m, [name, ks] = PAGES[CP.page];
+  if (!CP.on || !MS) return; const [name, ks] = PAGES[CP.page];
   const st = $('#state'), head = T ? st.querySelector('b').textContent : 'Giulia non collegata', col = { 1: '#ffab2e', 2: '#ff2d2a' }[T ? st.dataset.s : ''] || '';
   const vals = ks.map(k => [it(fresh(k), dec(k)), C.META[k][1]]), line = vals.map(v => `${v[0]} ${v[1]}`).join(' · '), sig = head + name + line; if (sig === CP.sig) return; CP.sig = sig;
-  const c = CP.cv = CP.cv || Object.assign(document.createElement('canvas'), { width: 512, height: 512 }), x = c.getContext('2d'); Gauge.shell(x, 512, 512, 0);
-  [[256, 218, 202], [104, 408, 96], [408, 408, 96]].forEach(([cx, cy, r], i) => { Gauge.face(x, cx, cy, r, ks[i], i > 0, i ? '' : col); Gauge.hand(x, cx, cy, r, ks[i], Gauge.frac(ks[i], fresh(ks[i])), vals[i][0], i > 0); });
-  Gauge.lamp(x, 256, 462, 44, 'mil', m && m.mil);
+  const S = Gauge.COVERS[CP.page]; if (!Gauge.ready(S)) { CP.sig = ''; return; }
+  const c = CP.cv = CP.cv || Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
+  Gauge.paint(c.getContext('2d'), S, 512, ks.map((k, i) => ({ f: Gauge.frac(k, fresh(k)), txt: vals[i][0] })), lit(), col);
   MS.metadata = new MediaMetadata({ title: head, artist: line, album: CP.radio ? CP.radio.name : 'Giulia Monitor · ' + name, artwork: [{ src: c.toDataURL('image/png'), sizes: '512x512', type: 'image/png' }] });
 }
 async function cpPlay(u, loop) { CP.au.loop = loop; CP.au.src = u; await CP.au.play(); }
@@ -304,22 +316,24 @@ $('#car').onsubmit = async e => {
 setInterval(cpDraw, 3000);
 
 /* quadranti */
-const cv = $('#dials canvas'), still = matchMedia('(prefers-reduced-motion:reduce)'), POS = {}; let base = null, moving = 0, sweep = 0;
-const LAY = [['rpm', .262, .3, .215], ['spd', .738, .3, .215], ['hp', .14, .665, .108], ['boost', .38, .665, .108], ['cool', .62, .665, .108], ['dpfIn', .86, .665, .108]]; // x, y, raggio in frazioni della larghezza
+const cv = $('#dials canvas'), still = matchMedia('(prefers-reduced-motion:reduce)'), POS = {}, KEYS = Gauge.DASH.L.map(g => g[0]); let moving = 0, sweep = 0;
 const fresh = k => { const m = T && T.m; return m && m.v[k] !== undefined && T.now() - m.at[k] < (C.META[k][2] ? 300 : 60) ? m.v[k] : null; };
+const lit = () => { const m = T && T.m; return { mil: !!(m && m.mil), fap: !!(m && m.c.regen && m.c.regen.on) }; };
+function fit() { // quadro intero se ci sta; se lo spazio è basso si inquadrano i due strumenti grandi e gli altri tre vanno scritti sotto
+  const b = $('#dials'), W = b.clientWidth, H = b.clientHeight; if (!W || !H) return; const full = Math.min(W, H / .889), cut = Math.min(W, H / .578), crop = full < cut * .8, w = Math.floor(crop ? cut : full), h = Math.floor(w * (crop ? .578 : .889)), d = Math.min(3, devicePixelRatio || 1);
+  document.body.classList.toggle('crop', crop); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.classList.toggle('in', w < W - 2); if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } dash();
+}
 function dash() {
-  moving = 0; const w = Math.round(cv.clientWidth * Math.min(3, devicePixelRatio || 1)), h = Math.round(w * 29 / 36); if (!w) return;
-  if (!base || cv.width !== w) { cv.width = w; cv.height = h; base = document.createElement('canvas'); base.width = w; base.height = h; const b = base.getContext('2d'); Gauge.shell(b, w, h, 0); for (const [k, x, y, r] of LAY) Gauge.face(b, x * w, y * w, r * w, k, r < .2); }
-  const x = cv.getContext('2d'), e = (performance.now() - sweep) / 1700, go = sweep && e < 1; x.drawImage(base, 0, 0); let more = go;
-  for (const [k, cx, cy, r] of LAY) {
-    const v = fresh(k), to = go ? Math.sin(Math.PI * e) ** 1.5 : Gauge.frac(k, v), p = POS[k] || 0; POS[k] = still.matches ? Gauge.frac(k, v) : go ? to : p + (to - p) * .16; if (Math.abs(to - POS[k]) > .0008) more = true; else if (!go) POS[k] = to;
-    Gauge.hand(x, cx * w, cy * w, r * w, k, POS[k], it(v, dec(k)), r < .2);
-  }
-  const m = T && T.m; Gauge.lamp(x, .5 * w, .09 * w, .05 * w, 'mil', go || (m && m.mil)); Gauge.lamp(x, .5 * w, .5 * w, .05 * w, 'fap', go || (m && m.c.regen && m.c.regen.on));
-  if (more && !still.matches) kick();
+  cancelAnimationFrame(moving); moving = 0; if (document.body.classList.contains('one') === false) return; const e = (performance.now() - sweep) / 1700, go = sweep && e < 1 && !still.matches; let more = go;
+  const vals = KEYS.map(k => {
+    const v = fresh(k), to = go ? Math.sin(Math.PI * e) ** 1.5 : Gauge.frac(k, v), p = POS[k] || 0; POS[k] = still.matches || go ? to : p + (to - p) * .16; if (Math.abs(to - POS[k]) > .0008) more = true; else POS[k] = to;
+    return { f: POS[k], txt: it(v, dec(k)) };
+  });
+  Gauge.paint(cv.getContext('2d'), Gauge.DASH, cv.width, vals, go ? { mil: true, fap: true } : lit()); if (more) kick();
 }
 const kick = () => { if (!moving) moving = requestAnimationFrame(dash); };
-new ResizeObserver(() => { base = null; kick(); }).observe(cv);
+new ResizeObserver(() => requestAnimationFrame(fit)).observe($('#dials')); Gauge.DASH.base.onload = Gauge.DASH.glass.onload = kick;
+$('#strip').innerHTML = [['hp', 'CV'], ['cool', 'acqua °C'], ['dpfIn', 'FAP °C']].map(([k, n]) => `<div><b id="s-${k}">–</b><small>${n}</small></div>`).join('');
 
 let cells = {}, lastN = 0;
 const ORDER = ['oil', 'spd', 'rpm', 'hp', 'boost', 'cool', 'dpfIn', 'maf', 'load', 'volt', 'rail', 'aKm', 'aDpf', 'aProg', 'aCnt', 'dpfOut'];
@@ -329,7 +343,7 @@ function cell(k) {
 }
 setInterval(() => {
   if (!T) return; const m = T.m, t = T.now(); T.rate = m.n - lastN; lastN = m.n;
-  kick();
+  kick(); for (const k of ['hp', 'cool', 'dpfIn']) $('#s-' + k).textContent = it(fresh(k), 0);
   for (const k in m.v) { if (['alt', 'gLon', 'gTot'].includes(k)) continue; const c = cell(k); c.s.textContent = it(m.v[k], dec(k)); c.d.classList.toggle('old', t - m.at[k] > 60);
     c.h.push(m.v[k]); if (c.h.length > 90) c.h.shift(); const lo = Math.min(...c.h), hi = Math.max(...c.h), x = c.c; x.clearRect(0, 0, 280, 40); x.strokeStyle = '#a89e92'; x.lineWidth = 2; x.beginPath(); c.h.forEach((v, i) => x.lineTo(i * 280 / 89, hi === lo ? 20 : 36 - (v - lo) / (hi - lo) * 32)); x.stroke(); }
   if (T.live) $('#link').textContent = (T.src === 'demo' ? 'Simulazione · ' : '') + `${Math.max(0, T.rate)} letture/s · ${it(m.km, 1)} km`;
@@ -354,7 +368,7 @@ function drawFap(m, t) {
 }
 
 /* pagine */
-function show(p) { for (const b of document.querySelectorAll('nav button')) { const on = b.dataset.p === p; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#p-' + b.dataset.p).hidden = !on; } scrollTo(0, 0); if (p === 'err') drawErr(); if (p === 'trip') drawTrips(); }
+function show(p) { document.body.classList.toggle('one', p === 'auto'); for (const b of document.querySelectorAll('nav button')) { const on = b.dataset.p === p; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#p-' + b.dataset.p).hidden = !on; } scrollTo(0, 0); if (p === 'err') drawErr(); if (p === 'trip') drawTrips(); }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.p));
 const evList = ev => ev.length ? `<ul>${[...ev].reverse().map(e => `<li><time>${esc(C.when(e.t))}</time>${esc(e.text)}</li>`).join('')}</ul>` : '<p>Nessun evento.</p>';
 async function drawErr() {
