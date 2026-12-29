@@ -34,7 +34,7 @@ const run = async (single) => {
   { const M = new C.Monitor(), k = { stored: ['P061A'], pending: [], permanent: [], mil: false }; M.codes(k, [], 1); M.codes({ ...k, stored: ['P061A', 'P2002'] }, ['P061A'], 20); assert.deepStrictEqual(M.ev.map(e => [e.sev, e.text]), [[1, 'Codice già in memoria P061A (confermato)'], [2, 'Nuovo codice P2002 (confermato)']]); }
   { const e = (t, x) => ({ t, type: 'dtc', text: 'Nuovo codice ' + x }), S = [{ t0: 5000, ev: [e(5400, 'P061A'), e(5400, 'P2002')] }, { t0: 1000, ev: [e(1006, 'P061A')] }]; // data del codice: la più vecchia vista
     assert.strictEqual(C.seen('P061A', S), 'già presente il ' + C.when(1006)); assert.strictEqual(C.seen('P2002', S), 'comparso il ' + C.when(5400)); assert.strictEqual(C.seen('P0001', S), 'data non nota');
-    assert(/2 h 41 min/.test(C.faultAt({ run: 9660 })) && !/avvenuto/.test(C.faultAt({}))); }
+    assert(/27\/12\/26.*2 h 41 min/.test(C.faultAt({ dtc: 'P061A', run: 9660 })) && /non registrata/.test(C.faultAt({ dtc: 'P1' })) && C.faultAt({ dtc: 'P2002', run: 60 }, S).includes(C.when(5400))); }
   for (let t = 63; t < 68; t++) z = al.feed(300, 5, t); assert(Math.abs(z - 300) < 1, 'si riaggancia ' + z); assert.strictEqual(al.feed(50, 5, 200), 50);
   for (const R of [[0, 0, 1], [0, 1, 0], [.6, 0, .8]]) { // tre montaggi diversi del telefono: stesso risultato, 0,4 g in orizzontale e buche in verticale
     const G = new C.Gforce(), H = [R[2], 0, -R[0]], hl = Math.hypot(...H) || 1, h = R[1] ? [1, 0, 0] : H.map(x => x / hl); let g;
@@ -45,8 +45,12 @@ const run = async (single) => {
   assert(/in (7,[89]|8,[0-3]) s/.test(q.ev[0].text), q.ev[0].text); assert(Math.abs(q.st.gLon.max - .354) < .03, q.st.gLon.max);
   assert.deepStrictEqual(['18E4', '18DE', '18E2', '380B', '3807', '1935'].map(d => +C.ALFA[d][3]([0x80, 0, 0]).toFixed(1)), [500, 615.4, 0, 50, 838860.8, 615.4]);
   for (const mute of [3, 99]) { // centralina lenta dopo il cambio di indirizzo, o che non lo accetta mai
-    const car = new C.FakeCar(), rep = car.reply.bind(car); let left = 0; car.send = async c => { if (c === 'ATCRA18DAF110') left = mute; if (c === 'ATD') left = 0; return (left && !c.startsWith('AT') && left-- ? 'NO DATA\r' : rep(c)) + '\r>'; };
+    const car = new C.FakeCar(), rep = car.reply.bind(car); let left = 0; car.send = async c => { if (c === 'ATCRA18DAF110') left = left || mute; if (c === 'ATD') left = 0; return (left && !c.startsWith('AT') && left-- ? 'NO DATA\r' : rep(c)) + '\r>'; };
     const s = new C.Session(car, { info() { }, value() { }, codes() { } }); await s.init(); assert.strictEqual(s.phys, mute === 3); assert(s.fast.length === 6); assert.strictEqual(s.alfa.length > 0, mute === 3);
+  }
+  for (const [dpn, ok, phys] of [['A6', 'ATSH7E0', true], ['A6', 'ATSH7DF', false], ['A7', 'ATSHDB33F1', false], ['A7', 'ATSHDA10F1', true]]) { // protocollo e indirizzo scelti in base alla risposta dell'auto
+    const car = new C.FakeCar(), rep = car.reply.bind(car); let h = '', info; car.send = async c => { car.log.push(c); if (c.startsWith('ATSH')) h = c; return (c === 'ATDPN' ? dpn + '\r' : h && h !== ok && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
+    const s = new C.Session(car, { info(i) { info = i; }, value() { }, codes() { } }); await s.init(); assert.strictEqual(s.phys, phys, ok); assert(!car.log.includes('ATD')); assert.strictEqual(info.proto, dpn[1]); assert.strictEqual(info.why.length, phys ? 0 : 1); assert(s.fast.length === 6);
   }
   // ogni allarme: scatta una volta sola oltre soglia, e mai appena sotto
   const al1 = (k, v, pre = {}) => { const M = new C.Monitor(); for (let t = 0; t < 90; t++) { M.feed('rpm', 900, t); for (const q in pre) M.feed(q, pre[q], t); M.feed(k, v, t); } return M.ev.map(e => e.type).join(); };

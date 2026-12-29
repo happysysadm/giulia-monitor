@@ -80,7 +80,7 @@ const SLOW = ['1F', '21', '2F', '30', '31', '33', '46'];
 const MED = Object.keys(PIDS).filter(p => !FAST.includes(p) && !SLOW.includes(p));
 
 // Lista chiusa: tutto ciò che non legge viene rifiutato prima di arrivare all'auto.
-const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT1|ATSP[07]|ATCP18|ATSHDA10F1|ATCRA18DAF110|ATD|ATRV|0[1](?:[0-9A-F]{2}){1,6}|02[0-9A-F]{2}00|03|07|0A)$/;
+const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT1|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSHDB33F1|ATCRA18DAF110|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|0[1](?:[0-9A-F]{2}){1,6}|02[0-9A-F]{2}00|03|07|0A)$/;
 const allowed = c => READ_ONLY.test(c) || (/^22[0-9A-F]{4}$/.test(c) && c.slice(2) in ALFA);
 
 // Testo ELM -> messaggi esadecimali (ricompone le risposte multi-frame "00A / 0:.. / 1:..")
@@ -164,11 +164,17 @@ class Session {
   async init() {
     for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP0']) await this.cmd(c);
     if (!parse(await this.cmd('0100')).some(m => m.startsWith('4100'))) throw new Error("L'auto non risponde: quadro acceso?");
-    // Indirizza solo la centralina motore; se non risponde si torna all'OBD generico.
-    for (const c of ['ATSP7', 'ATCP18', 'ATSHDA10F1', 'ATCRA18DAF110']) await this.cmd(c);
-    this.phys = false; // appena cambiato indirizzo la centralina può ignorare le prime richieste
-    for (let i = 0; i < 5 && !this.phys; i++) this.phys = parse(await this.cmd('0100')).some(m => m.startsWith('4100'));
-    if (!this.phys) { await this.cmd('ATD'); for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.cmd(c); }
+    // Indirizza solo la centralina motore, secondo il protocollo che l'adattatore ha trovato (6 = CAN 11 bit, altrimenti 29 bit).
+    // Se non accetta l'indirizzo diretto: richiesta generica, ma ascoltando solo il motore; se tace anche così, OBD generico.
+    this.proto = (await this.cmd('ATDPN')).replace(/[^0-9A-F]/gi, '').slice(-1); const b11 = this.proto === '6'; this.why = [];
+    this.phys = false; let only = false;
+    for (const direct of [true, false]) {
+      for (const c of b11 ? ['ATSP6', direct ? 'ATSH7E0' : 'ATSH7DF', 'ATCRA7E8'] : ['ATSP7', 'ATCP18', direct ? 'ATSHDA10F1' : 'ATSHDB33F1', 'ATCRA18DAF110']) { const x = await this.cmd(c); if (!/OK/.test(x)) this.why.push(c + ': ' + x.replace(/[\s>]+/g, ' ').trim()); }
+      let x; for (let i = 0; i < 5 && !only; i++) { x = await this.cmd('0100'); only = parse(x).some(m => m.startsWith('4100')); } // appena cambiato indirizzo la centralina può ignorare le prime richieste
+      if (only) { this.phys = direct; break; }
+      this.why.push((direct ? 'diretto' : 'generico') + ': ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 40));
+    }
+    if (!only) { await this.cmd('ATD'); for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.cmd(c); }
     for (let base = 0; base < 0xC0; base += 32) {
       const ms = parse(await this.cmd('01' + hx(base))).filter(m => m.startsWith('41' + hx(base)));
       let more = false;
@@ -178,13 +184,13 @@ class Session {
     const has = l => l.filter(p => this.sup.has(p));
     this.fast = has(FAST); this.med = has(MED); this.slow = has(SLOW);
     this.alfa = this.phys ? Object.keys(ALFA) : [];
-    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, nak: this.nak, missing: Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
+    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, proto: this.proto, why: this.why, nak: this.nak, missing: Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
     await this.codes();
   }
   async read(list) {
     for (let i = 0; i < list.length;) {
       const g = list.slice(i, i + this.batch), ms = parse(await this.cmd('01' + g.join('')));
-      const r = ms.map(m => decode(m, g)).find(x => x && x.length);
+      const r = ms.map(m => decode(m, g)).filter(x => x && x.length).sort((a, b) => b.length - a.length)[0]; // se risponde anche il cambio vince il motore, che fornisce più valori
       if (!r && g.length > 1) { if (++this.fail > 1) this.batch = 1; continue; } // due rifiuti di fila: l'adattatore non regge le richieste multiple
       if (r) { this.fail = 0; for (const [k, v] of r) this.on.value(k, v); }
       if (g.length === 1) { const p = g[0]; this.miss[p] = r ? 0 : (this.miss[p] || 0) + 1; if (this.miss[p] >= 3) for (const n of ['fast', 'med', 'slow']) this[n] = this[n].filter(x => x !== p); } // dichiarato ma muto: non chiederlo più
@@ -309,7 +315,11 @@ function seen(x, sums) {
   const q = sums.flatMap(s => s.ev.filter(e => e.type === 'dtc' && e.text.includes(x)).map(e => ({ t: e.t, old: s.t0 == null || e.t - s.t0 < 30 }))).sort((a, b) => a.t - b.t)[0];
   return q ? `${q.old ? 'già presente' : 'comparso'} il ${when(q.t)}` : 'data non nota';
 }
-const faultAt = f => 'Data e ora non registrate dalla centralina' + (f.run == null ? '' : `: il guasto è avvenuto ${f.run >= 3600 ? Math.floor(f.run / 3600) + ' h ' : ''}${Math.floor(f.run % 3600 / 60)} min dopo l'avviamento del motore`) + '.';
+const PAST = { 'P061A/9660': '27/12/26 verso le 19:39, ricostruito dal log di Car Scanner di quel viaggio' }; // guasti precedenti all'app
+const faultAt = (f, sums = []) => {
+  const at = seen(f.dtc, sums), d = PAST[f.dtc + '/' + f.run] || (at.startsWith('comparso') && at.slice(12)), run = f.run == null ? '' : `${f.run >= 3600 ? Math.floor(f.run / 3600) + ' h ' : ''}${Math.floor(f.run % 3600 / 60)} min dopo l'avviamento`;
+  return `Quando: ${d || 'data non registrata dalla centralina'}${run && ', ' + run}.`;
+};
 function table(rows, from, to, step, keys) {
   const bins = new Map();
   for (const [t, k, v] of rows) {
@@ -331,11 +341,11 @@ function report(trip, rows, others) {
   if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.join(', '));
   if (s.alfa) { // risposte grezze raggruppate: servono a capire se la centralina rifiuta o non sente
     const by = {}; for (const d in s.alfa.nak) (by[s.alfa.nak[d] || 'vuota'] = by[s.alfa.nak[d] || 'vuota'] || []).push(d);
-    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : 'NON accettato'}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
+    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
   }
   if (s.meteo && s.meteo.length) L.push('\n# Meteo (Open-Meteo, zona)\n' + s.meteo.map(x => `+${num((x.t - s.t0) / 60, 0)} min: ${x.text}`).join('\n'));
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);
-  if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + faultAt(s.freeze) + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));
+  if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + faultAt(s.freeze, [...(others || []).map(o => o.sum), s]) + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));
   L.push('\n# Eventi\n' + (s.ev.map(e => `${when(e.t)} (+${num((e.t - s.t0) / 60, 1)} min): ${e.text}`).join('\n') || 'Nessuno'));
   L.push('\n# Valori: minimo / media / massimo (n letture)\nPotenza = massa aria × 1,2, stima. Turbo da PID standard: satura a circa 1,55 bar. Valori Alfa richiesti e misurati: letti a qualche secondo di distanza, confrontabili solo a regime stabile.' + '\n' + Object.keys(s.st).map(k => { const x = s.st[k]; return `${META[k][0]}${META[k][2] ? ' [formula non verificata]' : ''}: ${num(x.min)} / ${num(x.sum / x.n)} / ${num(x.max)} ${META[k][1]} (${x.n})`; }).join('\n'));
   if (others && others.length) L.push('\n# Viaggi precedenti\ndata, km, aria max g/s, liquido max, rail max, FAP max, rigenerazioni, codici\n' + others.slice(0, 10).map(o => { const q = o.sum, m = k => q.st[k] ? num(q.st[k].max, 0) : ''; return [when(q.t0).replace(',', ''), num(q.km, 0), m('maf'), m('cool'), m('rail'), m('dpfIn'), q.regens.length, q.codes ? [...q.codes.stored, ...q.codes.pending].join(' ') || 'nessuno' : 'non letti'].join(', '); }).join('\n'));
