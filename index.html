@@ -88,14 +88,14 @@ body.maps #state:has(~#start:not([hidden])) span{display:none}#s-cool::after,#s-
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?9"></script><script src="gauge.js?7"></script>
+<script src="core.js?10"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
 const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
 const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin'].includes(k) ? 1 : ['gLon', 'gTot'].includes(k) ? 2 : 0;
 
-const VER = '29/12 14:20'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '29/12 15:00'; $('#ver').textContent = 'Versione ' + VER;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && !T && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
 addEventListener('load', () => fresher().catch(() => { })); document.addEventListener('visibilitychange', () => { if (!document.hidden && !T) fresher().catch(() => { }); });
 
@@ -301,7 +301,7 @@ async function begin(src, io) {
     try {
       if (io.open) { $('#link').textContent = 'Collegamento…'; await Promise.race([io.open(), new Promise((_, no) => { me.go = () => no(new Error('Collegamento interrotto')); setTimeout(me.go, 20000); })]); }
       me.s = new C.Session(io, {
-        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, proto: i.proto, why: i.why, nak: i.nak }; }, value: me.rec,
+        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, mix: i.mix, proto: i.proto, why: i.why, nak: i.nak }; }, value: me.rec,
         codes: async c => { const f = m.codes(c, me.known, me.now()); if (f.length) { me.known.push(...f); if (src !== 'demo') localStorage.setItem('known', JSON.stringify(me.known)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
         cycle: () => { fails = 0; me.live = true; me.carAt = Date.now(); if (me.stop) me.s.stop = true; }
       });

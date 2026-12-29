@@ -174,6 +174,13 @@ class Session {
       if (only) { this.phys = direct; break; }
       this.why.push((direct ? 'diretto' : 'generico') + ': ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 40));
     }
+    // La centralina può ignorare le richieste standard sull'indirizzo diretto e accettare lì solo quelle del costruttore: si prova, e si cambia indirizzo a ogni lettura Alfa.
+    this.mix = null;
+    if (only && !this.phys) {
+      const h = b11 ? ['ATSH7E0', 'ATSH7DF'] : ['ATSHDA10F1', 'ATSHDB33F1']; let x = ''; await this.cmd(h[0]);
+      for (const d of ['18E4', '3807', '192D']) { x = await this.cmd('22' + d); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = h; break; } }
+      await this.cmd(h[1]); this.why.push('Alfa diretto: ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 40));
+    }
     if (!only) { await this.cmd('ATD'); for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.cmd(c); }
     for (let base = 0; base < 0xC0; base += 32) {
       const ms = parse(await this.cmd('01' + hx(base))).filter(m => m.startsWith('41' + hx(base)));
@@ -183,8 +190,8 @@ class Session {
     }
     const has = l => l.filter(p => this.sup.has(p));
     this.fast = has(FAST); this.med = has(MED); this.slow = has(SLOW);
-    this.alfa = this.phys ? Object.keys(ALFA) : [];
-    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, proto: this.proto, why: this.why, nak: this.nak, missing: Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
+    this.alfa = this.phys || this.mix ? Object.keys(ALFA) : [];
+    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, mix: !!this.mix, proto: this.proto, why: this.why, nak: this.nak, missing: Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
     await this.codes();
   }
   async read(list) {
@@ -215,7 +222,9 @@ class Session {
     return out;
   }
   async alfaRead(d) {
-    const raw = await this.cmd('22' + d), m = parse(raw).find(x => x.startsWith('62' + d)), A = ALFA[d];
+    if (this.mix) await this.cmd(this.mix[0]);
+    const raw = await this.cmd('22' + d); if (this.mix) await this.cmd(this.mix[1]);
+    const m = parse(raw).find(x => x.startsWith('62' + d)), A = ALFA[d];
     let v = null;
     if (m) { try { v = A[3](bytes(m).slice(3)); } catch (e) { } }
     if (v !== null && v >= A[4] && v <= A[5]) { this.bad[d] = 0; delete this.nak[d]; this.on.value(A[0], v); }
@@ -341,7 +350,7 @@ function report(trip, rows, others) {
   if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.join(', '));
   if (s.alfa) { // risposte grezze raggruppate: servono a capire se la centralina rifiuta o non sente
     const by = {}; for (const d in s.alfa.nak) (by[s.alfa.nak[d] || 'vuota'] = by[s.alfa.nak[d] || 'vuota'] || []).push(d);
-    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
+    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : s.alfa.mix ? 'accettato solo per i valori Alfa' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
   }
   if (s.meteo && s.meteo.length) L.push('\n# Meteo (Open-Meteo, zona)\n' + s.meteo.map(x => `+${num((x.t - s.t0) / 60, 0)} min: ${x.text}`).join('\n'));
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);

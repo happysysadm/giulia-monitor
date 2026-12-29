@@ -50,7 +50,11 @@ const run = async (single) => {
   }
   for (const [dpn, ok, phys] of [['A6', 'ATSH7E0', true], ['A6', 'ATSH7DF', false], ['A7', 'ATSHDB33F1', false], ['A7', 'ATSHDA10F1', true]]) { // protocollo e indirizzo scelti in base alla risposta dell'auto
     const car = new C.FakeCar(), rep = car.reply.bind(car); let h = '', info; car.send = async c => { car.log.push(c); if (c.startsWith('ATSH')) h = c; return (c === 'ATDPN' ? dpn + '\r' : h && h !== ok && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
-    const s = new C.Session(car, { info(i) { info = i; }, value() { }, codes() { } }); await s.init(); assert.strictEqual(s.phys, phys, ok); assert(!car.log.includes('ATD')); assert.strictEqual(info.proto, dpn[1]); assert.strictEqual(info.why.length, phys ? 0 : 1); assert(s.fast.length === 6);
+    const s = new C.Session(car, { info(i) { info = i; }, value() { }, codes() { } }); await s.init(); assert.strictEqual(s.phys, phys, ok); assert(!car.log.includes('ATD')); assert.strictEqual(info.proto, dpn[1]); assert.strictEqual(info.why.length, phys ? 0 : 2); assert.strictEqual(s.alfa.length, phys ? Object.keys(C.ALFA).length : 0); assert(s.fast.length === 6);
+  }
+  { // come la Giulia vera: standard solo in generico, valori Alfa solo in diretto
+    const car = new C.FakeCar(), rep = car.reply.bind(car), got = {}; let h = ''; car.send = async c => { assert(C.allowed(c), c); if (c.startsWith('ATSH')) h = c; const no = c.startsWith('22') ? h !== 'ATSHDA10F1' : h === 'ATSHDA10F1'; return (c === 'ATDPN' ? 'A7\r' : no && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
+    const s = new C.Session(car, { info() { }, value(k, v) { got[k] = v; }, codes() { }, cycle(n) { if (n > 300) s.stop = true; } }); await s.init(); assert(!s.phys && s.mix); await s.loop(); assert(got.rpm > 0 && got.aKm === 290 && got.aDpf > 0, JSON.stringify(got));
   }
   // ogni allarme: scatta una volta sola oltre soglia, e mai appena sotto
   const al1 = (k, v, pre = {}) => { const M = new C.Monitor(); for (let t = 0; t < 90; t++) { M.feed('rpm', 900, t); for (const q in pre) M.feed(q, pre[q], t); M.feed(k, v, t); } return M.ev.map(e => e.type).join(); };
