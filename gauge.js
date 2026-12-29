@@ -1,17 +1,23 @@
-/* Quadro strumenti: le immagini sono render 3D fatti una volta (dash, cover*), qui si muovono lancette e cifre.
+/* Quadro strumenti: le immagini sono render 3D fatti una volta (tall, wide, slim, cover*), qui si muovono lancette e cifre.
    Le misure sono quelle della scena 3D: stesse unità, stessa camera, altrimenti lancette e perni non combaciano. */
 'use strict';
 const Gauge = (() => {
   const R = Math.PI / 180, NUM = '"DIN Condensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed",sans-serif', RED = '#ff3a30', AMB = '#ff9d1e';
   // min, max, zona [da, colore]: devono restare uguali alle scale stampate nel render; le soglie sono quelle degli avvisi in core.js
   const G = { rpm: [0, 6000], spd: [0, 260], hp: [0, 250], cool: [40, 130, [108, RED]], oil: [40, 160, [130, RED]], dpfIn: [0, 700, [500, AMB]], aDpf: [0, 100], aKm: [0, 1000], alt: [0, 3000], volt: [11, 16, [15.6, RED]] };
-  const img = n => { const i = new Image(); i.src = n + '.webp'; return i; };
-  const DASH = { W: 36, H: 32, D: 62, base: img('dash'), glass: img('glass'), L: [['rpm', 9.2, 12.1, 8.35], ['spd', 26.8, 12.1, 8.35], ['hp', 6.45, 26.2, 5.2, 1], ['cool', 18, 26.2, 5.2, 1], ['dpfIn', 29.55, 26.2, 5.2, 1]], lamps: [['mil', 16.4, 5.2], ['fap', 19.6, 5.2]] };
-  const cover = (n, a, b, c) => ({ W: 24, H: 24, D: 46, base: img('cover' + n), glass: img('coverg'), L: [[a, 12, 7.95, 7.6], [b, 5.35, 18.75, 5, 1], [c, 18.65, 18.75, 5, 1]], lamps: [['mil', 12, 20.6]] });
-  const COVERS = [cover(0, 'hp', 'cool', 'oil'), cover(1, 'dpfIn', 'aDpf', 'aKm'), cover(2, 'spd', 'alt', 'volt')];
-  const ready = S => S.base.complete && S.base.naturalWidth > 0;
+  // Tre inquadrature: verticale, orizzontale, stretta (con le mappe). T: display [cx, cy, mezza larghezza, mezza altezza]; see: riquadro che deve restare visibile
+  const DASH = {
+    tall: { W: 44, H: 74, D: 78, cy: 15, T: [22, 41.2, 17.2, 8.4], safe: [4.2, .5, 39.8, 50], L: [['rpm', 13.2, 12.1, 8.35], ['spd', 30.8, 12.1, 8.35], ['hp', 10.45, 26.2, 5.2, 1], ['cool', 22, 26.2, 5.2, 1], ['dpfIn', 33.55, 26.2, 5.2, 1]], lamps: [['mil', 20.3, 5.4], ['fap', 23.7, 5.4]] },
+    wide: { W: 80, H: 42, D: 92, cy: 17, T: [40, 16.9, 8.2, 8], safe: [4, 4.4, 76, 26.4], L: [['rpm', 22.55, 16.5, 8.35], ['spd', 57.45, 16.5, 8.35], ['hp', 9.1, 11.6, 4.6, 1], ['oil', 9.1, 21.4, 4.6, 1], ['cool', 70.9, 11.6, 4.6, 1], ['dpfIn', 70.9, 21.4, 4.6, 1]], lamps: [['mil', 38.2, 7.1], ['fap', 41.8, 7.1]] },
+    slim: { W: 48, H: 50, D: 66, cy: 12, T: [24, 26.2, 16.6, 6.9], safe: [7.2, 1.8, 40.8, 33.6], L: [['rpm', 15.65, 10.4, 7.6], ['spd', 32.35, 10.4, 7.6]], lamps: [['mil', 22.4, 4.4], ['fap', 25.6, 4.4]] }
+  };
+  for (const n in DASH) Object.assign(DASH[n], { n, img: n, gl: n + 'g' });
+  const cover = (n, a, b, c) => ({ W: 24, H: 24, D: 46, cy: 10.56, img: 'cover' + n, gl: 'coverg', L: [[a, 12, 7.95, 7.6], [b, 5.35, 18.75, 5, 1], [c, 18.65, 18.75, 5, 1]], lamps: [['mil', 12, 20.6]] });
+  const COVERS = [cover(0, 'hp', 'cool', 'oil'), cover(1, 'dpfIn', 'aDpf', 'aKm'), cover(2, 'spd', 'alt', 'volt')], API = { onload: null };
+  const img = n => { const i = new Image(); i.onload = () => API.onload && API.onload(); i.src = n + '.webp'; return i; }; // si scarica solo l'inquadratura che serve
+  const ready = S => { S.base = S.base || img(S.img); S.glass = S.glass || img(S.gl); return S.base.complete && S.base.naturalWidth > 0; };
   const frac = (k, v) => v == null ? 0 : Math.max(0, Math.min(1, (v - G[k][0]) / (G[k][1] - G[k][0])));
-  const see = (S, x, y, z) => { const k = S.D / (S.D - z), a = S.W / 2, b = S.H * .44; return [a + (x - a) * k, b + (y - b) * k, k]; }; // proiezione della camera del render
+  const see = (S, x, y, z) => { const k = S.D / (S.D - z), a = S.W / 2, b = S.cy; return [a + (x - a) * k, b + (y - b) * k, k]; }; // proiezione della camera del render
 
   function needle(x, S, [, gx, gy, r, mini], f) {
     const zf = -(mini ? .32 : .34) * r, [cx, cy, k] = see(S, gx, gy, zf + .07 * r), q = r * k, a = (-130 + 260 * f) * R, ux = Math.sin(a), uy = -Math.cos(a), vx = -uy, vy = ux;
@@ -31,7 +37,7 @@ const Gauge = (() => {
   }
   function digits(x, S, [k, gx, gy, r, mini], f, txt) {
     const [cx, cy, z] = see(S, gx, gy + (mini ? .47 : .44) * r, -(mini ? .355 : .375) * r), q = r * z, h = G[k][2], c = h && f >= frac(k, h[0]) ? h[1] : '#eef4f8';
-    const t = x.getTransform().a, p = q * t; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); // in pixel veri: con corpi di 1-2 unità le misure del testo si arrotondano
+    const { a: t, e: ox, f: oy } = x.getTransform(), p = q * t; x.save(); x.setTransform(1, 0, 0, 1, ox, oy); // in pixel veri: con corpi di 1-2 unità le misure del testo si arrotondano
     x.textAlign = 'center'; x.font = `${(mini ? .26 : .2) * p}px ${NUM}`; x.fillStyle = c; x.shadowColor = c; x.shadowBlur = .035 * p; const m = x.measureText('0'); x.fillText(txt, cx * t, cy * t + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, (mini ? .54 : .48) * p); x.restore();
   }
   // spie: incise e spente, oppure accese con il loro alone
@@ -44,13 +50,18 @@ const Gauge = (() => {
     else { x.save(); x.translate(0, .7); x.strokeStyle = x.fillStyle = 'rgba(255,255,255,.07)'; go(); x.restore(); x.strokeStyle = x.fillStyle = 'rgba(0,0,0,.75)'; go(); }
     x.restore();
   }
+  // scala e posizione della scena in un riquadro w × h: vince l'inquadratura con i quadranti più grandi
+  function view(w, h) {
+    return Object.values(DASH).map(S => { const [a, b, c, d] = S.safe, s = Math.min(w / (c - a), h / (d - b)); return { S, s, ox: w / 2 - s * (a + c) / 2, oy: Math.min(0, h - s * d) }; }).sort((p, q) => q.s * q.S.L[0][3] - p.s * p.S.L[0][3])[0];
+  }
+  const tft = ({ S, s, ox, oy }) => { const [a, b, c, d] = S.T, [x0, y0] = see(S, a - c + .5, b - d + .5, -.5), [x1, y1] = see(S, a + c - .5, b + d - .5, -.5); return [ox + s * x0, oy + s * y0, s * (x1 - x0), s * (y1 - y0)]; };
   // vals: [{ f, txt }] nell'ordine di S.L; on: spie accese; glow: colore dell'allarme attorno al quadrante grande
-  function paint(x, S, px, vals, on, glow) {
-    const s = px / S.W; x.setTransform(1, 0, 0, 1, 0, 0); if (!ready(S)) return; x.imageSmoothingQuality = 'high'; x.drawImage(S.base, 0, 0, S.W * s, S.H * s); x.setTransform(s, 0, 0, s, 0, 0);
+  function paint(x, { S, s, ox = 0, oy = 0 }, vals, on, glow) {
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); if (!ready(S)) return; x.imageSmoothingQuality = 'high'; x.drawImage(S.base, ox, oy, S.W * s, S.H * s); x.setTransform(s, 0, 0, s, ox, oy);
     if (glow) { const [, a, b, r] = S.L[0]; x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .6; x.strokeStyle = glow; x.shadowColor = glow; x.lineWidth = .05 * r; for (const w of [.5, .16]) { x.shadowBlur = w * r * s; x.beginPath(); x.arc(a, b, r * .985, 0, 7); x.stroke(); } x.restore(); }
     S.lamps.forEach(([k, a, b]) => lamp(x, k, a, b, 1.9, on[k]));
     S.L.forEach((g, i) => { needle(x, S, g, vals[i].f); hub(x, S, g); digits(x, S, g, vals[i].f, vals[i].txt); });
-    x.setTransform(1, 0, 0, 1, 0, 0); if (S.glass.complete && S.glass.naturalWidth) { x.save(); x.globalCompositeOperation = 'lighter'; x.drawImage(S.glass, 0, 0, S.W * s, S.H * s); x.restore(); }
+    x.setTransform(1, 0, 0, 1, 0, 0); if (S.glass.complete && S.glass.naturalWidth) { x.save(); x.globalCompositeOperation = 'lighter'; x.drawImage(S.glass, ox, oy, S.W * s, S.H * s); x.restore(); }
   }
-  return { DASH, COVERS, frac, paint, ready };
+  return Object.assign(API, { COVERS, frac, paint, ready, view, tft });
 })();
