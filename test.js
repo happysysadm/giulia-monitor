@@ -56,6 +56,18 @@ const run = async (single) => {
     const car = new C.FakeCar(), rep = car.reply.bind(car), got = {}; let h = ''; car.send = async c => { assert(C.allowed(c), c); if (c.startsWith('ATSH')) h = c; const no = c.startsWith('22') ? h !== 'ATSHDA10F1' : h === 'ATSHDA10F1'; return (c === 'ATDPN' ? 'A7\r' : no && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
     const s = new C.Session(car, { info() { }, value(k, v) { got[k] = v; }, codes() { }, cycle(n) { if (n > 300) s.stop = true; } }); await s.init(); assert(!s.phys && s.mix); await s.loop(); assert(got.rpm > 0 && got.aKm === 290 && got.aDpf > 0, JSON.stringify(got));
   }
+  for (const [ok, st] of [['ATSH18DA10F1', '32'], ['ATSH18DA10F1', 'FF']]) { // valori Alfa solo con l'indirizzo intero, anche con centralina lenta: dopo ogni lettura si torna al generico
+    const car = new C.FakeCar(), rep = car.reply.bind(car), got = {}; let h = '', w = '32'; car.send = async c => { assert(C.allowed(c), c); if (c.startsWith('ATSH')) h = c; if (c.startsWith('ATST')) w = c.slice(4); const no = c.startsWith('22') ? h !== ok || w !== st : h.includes('DA10F1') || w !== '32'; return (c === 'ATDPN' ? 'A7\r' : no && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
+    const s = new C.Session(car, { info() { }, value(k, v) { got[k] = v; }, codes() { }, cycle(n) { if (n > 300) s.stop = true; } }); await s.init(); assert(s.mix, s.why.join()); await s.loop(); assert(got.rpm > 0 && got.aKm === 290, JSON.stringify(got));
+  }
+  { // rigenerazione dalla centralina: la temperatura non decide più; promemoria ogni 5 minuti; senza avanzamento torna la soglia
+    const M = new C.Monitor(); for (let t = 0; t < 1200; t += 5) { M.feed('spd', 60, t); M.feed('dpfIn', t < 100 ? 560 : 450, t); M.feed('aProg', t >= 200 && t < 900 ? (t - 200) / 7 + 1 : 0, t); M.feed('aKm', t < 890 ? 300 + t / 60 : (t - 890) / 60, t); }
+    assert.deepStrictEqual(M.ev.map(e => [e.type, e.t]), [['regen', 200], ['regenOn', 500], ['regenOn', 800], ['regenEnd', 900]]); assert(Math.abs(M.regens[0].min - 11.6) < .1);
+    for (let t = 1300; t < 1340; t += 5) M.feed('dpfIn', 560, t); assert.strictEqual(M.ev[4].type, 'regen');
+    const S = (t0, km, o) => ({ t0, km, st: {}, regens: [], ...o }), D = 86400, B = 1.798e9;
+    const L = C.fapLog([S(B + 3 * D, 40, { dpf: { first: 20, last: 60, gaps: [] }, st: { aCnt: { last: 412 } } }), S(B, 50, { regens: [{ t: B, km: 10 }] }), S(B + D, 100, { regens: [{ t: B + D, km: 30 }] }), S(B + 2 * D, 40, { dpf: { first: 100, last: 140, gaps: [] } }), S(B + 4 * D, 40, { dpf: { first: 60, last: 5, gaps: [{ t: B + 4 * D, km: 95, at: 35 }] } })]);
+    assert(L.length === 5 && /412 in totale/.test(L[0]) && /dopo 95 km$/.test(L[1]) && /almeno 140 km/.test(L[2]) && /dopo 70 km registrati/.test(L[3]) && /la prima/.test(L[4]), L.join('|'));
+  }
   { const T = C.track([[0, 'spd', 20], [1, 'pos', 43, 5], [4, 'pos', 43.001, 5], [5, 'spd', 100], [7, 'pos', 43.002, 5], [200, 'pos', 43.1, 5], [203, 'pos', 43.101, 5]], 'spd', [50, 90, 130]);
     assert.deepStrictEqual(T, [{ i: 0, c: [[5, 43], [5, 43.001]] }, { i: 2, c: [[5, 43.001], [5, 43.002]] }, { i: null, c: [[5, 43.1], [5, 43.101]] }]); }
   { const M = new C.Monitor(); M.feed('spd', 5, 1); assert(!/43\.21/.test(C.report({ src: 'auto', sum: M.summary() }, [[1, 'spd', 5], [1, 'pos', 43.2155, 5.5452]], []))); } // la posizione non entra nel rapporto

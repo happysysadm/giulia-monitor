@@ -88,14 +88,14 @@ body.maps #state:has(~#start:not([hidden])) span{display:none}#s-cool::after,#s-
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?11"></script><script src="gauge.js?7"></script>
+<script src="core.js?12"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
 const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
 const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin'].includes(k) ? 1 : ['gLon', 'gTot'].includes(k) ? 2 : 0;
 
-const VER = '30/12 C'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '30/12 D'; $('#ver').textContent = 'Versione ' + VER;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && !T && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
 addEventListener('load', () => fresher().catch(() => { })); document.addEventListener('visibilitychange', () => { if (!document.hidden && !T) fresher().catch(() => { }); });
 
@@ -399,17 +399,16 @@ setInterval(() => {
   if (T.saveErr) setState(2, 'Dati non salvati', T.saveErr);
   else if (!T.live) setState(1, T.err ? 'Collegamento perso' : 'Interrogo la centralina…', T.err ? T.err + ' Riprovo da sola.' : 'Pochi secondi.');
   else if (T.alert && Date.now() - T.flash < 20000) setState(2, T.alert.text, 'Dettagli in Errori.');
-  else if (m.c.regen && m.c.regen.on) setState(1, 'Rigenerazione FAP in corso', 'Se puoi, non spegnere il motore.');
+  else if (m.c.regen && m.c.regen.on) setState(1, 'Rigenerazione FAP in corso' + (T.now() - m.at.aProg < 60 ? ` · ${it(m.v.aProg, 0)}%` : ''), 'Se puoi, non spegnere il motore.');
   else if (codes.length || m.mil) setState(1, codes.length ? 'Codice già noto: ' + codes.join(', ') : 'Spia motore accesa', m.mil ? 'Spia accesa. Nessun errore nuovo.' : 'Spia spenta.');
   else if (co) setState(0, 'Tutto regolare', T.note || 'Nessun codice. Sto registrando.');
 }, 1000);
 
 function drawFap(m, t) {
-  const e = $('#fap'), g = m.c.regen, seen = m.at.dpfIn !== undefined && t - m.at.dpfIn < 60, on = seen && g && g.on, last = m.regens[m.regens.length - 1]; let a, b;
+  const e = $('#fap'), g = m.c.regen, ecu = t - m.at.aProg < 60, seen = ecu || t - m.at.dpfIn < 60, on = seen && g && g.on, last = m.regens[m.regens.length - 1]; let a, b;
   if (!seen) { a = 'Rigenerazione: non so'; b = 'Temperatura FAP non disponibile'; }
-  else if (on) { a = 'RIGENERAZIONE IN CORSO'; b = `da ${it(Math.max(0, t - g.since) / 60, 1)} min · ${it(m.v.dpfIn, 0)} °C`; }
-  else if (m.v.aProg > 0 && m.v.aProg < 100 && t - m.at.aProg < 60) { a = 'Rigenerazione: probabilmente in corso'; b = `centralina ${it(m.v.aProg, 0)}% · ${it(m.v.dpfIn, 0)} °C`; }
-  else if (m.v.dpfIn > 500) { a = 'Rigenerazione: forse sta iniziando'; b = it(m.v.dpfIn, 0) + ' °C'; }
+  else if (on) { a = 'RIGENERAZIONE IN CORSO'; b = `${ecu ? it(m.v.aProg, 0) + '% · ' : ''}da ${it(Math.max(0, t - g.since) / 60, 1)} min · ${it(m.v.dpfIn, 0)} °C`; }
+  else if (!ecu && m.v.dpfIn > 500) { a = 'Rigenerazione: forse sta iniziando'; b = it(m.v.dpfIn, 0) + ' °C'; }
   else { a = 'Rigenerazione: no'; b = last ? `ultima finita alle ${new Date((last.t + last.min * 60) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : `FAP a ${it(m.v.dpfIn, 0)} °C`; }
   e.hidden = false; e.classList.toggle('on', !!on); e.children[0].textContent = a; e.children[1].textContent = b;
 }
@@ -465,8 +464,8 @@ async function drawErr() {
   ${f ? `<h2>Istante del guasto (${esc(f.dtc)})</h2><p>${esc(C.faultAt(f, [...real.map(o => o.sum), s]))}</p><dl>${Object.keys(f).filter(k => C.META[k]).map(k => `<dt>${esc(C.META[k][0])}</dt><dd>${it(f[k], dec(k))} ${esc(C.META[k][1])}</dd>`).join('')}</dl>` : ''}<h2>Eventi</h2>${evList(s.ev)}`;
 }
 async function drawTrips() {
-  const l = await trips(), box = $('#p-trip');
-  box.innerHTML = `<h2>Viaggi</h2>${l.length ? `<ul class="keys">${l.map(x => `<li><button data-id="${x.id}">${esc(C.when(x.id / 1000).replace(/:\d\d$/, ''))}${x.src === 'demo' ? ' · simulato' : ''}<span>${it(x.sum.km, 0)} km${x.sum.regens.length ? ' · FAP rigenerato' : ''}${x.sum.ev.some(e => e.sev === 2) ? ' · avvisi' : ''}</span></button></li>`).join('')}</ul>` : '<p>Ancora nessun viaggio. Collega la Giulia o importa i log di Car Scanner.</p>'}<p>Dopo 30 giorni di ogni viaggio resta solo il riassunto, per non riempire l'iPhone.</p>
+  const l = await trips(), box = $('#p-trip'), fl = C.fapLog(l.filter(x => x.src !== 'demo').map(x => x.sum));
+  box.innerHTML = `<h2>Viaggi</h2>${l.length ? `<ul class="keys">${l.map(x => `<li><button data-id="${x.id}">${esc(C.when(x.id / 1000).replace(/:\d\d$/, ''))}${x.src === 'demo' ? ' · simulato' : ''}<span>${it(x.sum.km, 0)} km${x.sum.regens.length ? ' · FAP rigenerato' : ''}${x.sum.ev.some(e => e.sev === 2) ? ' · avvisi' : ''}</span></button></li>`).join('')}</ul>` : '<p>Ancora nessun viaggio. Collega la Giulia o importa i log di Car Scanner.</p>'}<p>Dopo 30 giorni di ogni viaggio resta solo il riassunto, per non riempire l'iPhone.</p><h2>Rigenerazioni FAP</h2>${fl.length ? `<ul>${fl.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nessuna vista finora.</p>'}
   <div class="row"><label class="btn">Importa CSV di Car Scanner<input type="file" id="imp" accept=".csv,text/csv" multiple style="position:absolute;opacity:0;width:1px"></label></div><p id="impmsg" role="status"></p>`;
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openTrip(+b.dataset.id)); $('#imp').onchange = importa;
 }

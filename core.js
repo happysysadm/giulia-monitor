@@ -80,7 +80,7 @@ const SLOW = ['1F', '21', '2F', '30', '31', '33', '46'];
 const MED = Object.keys(PIDS).filter(p => !FAST.includes(p) && !SLOW.includes(p));
 
 // Lista chiusa: tutto ciò che non legge viene rifiutato prima di arrivare all'auto.
-const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT1|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSHDB33F1|ATCRA18DAF110|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|0[1](?:[0-9A-F]{2}){1,6}|02[0-9A-F]{2}00|03|07|0A)$/;
+const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT1|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|0[1](?:[0-9A-F]{2}){1,6}|02[0-9A-F]{2}00|03|07|0A)$/;
 const allowed = c => READ_ONLY.test(c) || (/^22[0-9A-F]{4}$/.test(c) && c.slice(2) in ALFA);
 
 // Testo ELM -> messaggi esadecimali (ricompone le risposte multi-frame "00A / 0:.. / 1:..")
@@ -177,9 +177,15 @@ class Session {
     // La centralina può ignorare le richieste standard sull'indirizzo diretto e accettare lì solo quelle del costruttore: si prova, e si cambia indirizzo a ogni lettura Alfa.
     this.mix = null;
     if (only && !this.phys) {
-      const h = b11 ? ['ATSH7E0', 'ATSH7DF'] : ['ATSHDA10F1', 'ATSHDB33F1']; let x = ''; await this.cmd(h[0]);
-      for (const d of ['18E4', '3807', '192D']) { x = await this.cmd('22' + d); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = h; break; } }
-      await this.cmd(h[1]); this.why.push('Alfa diretto: ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 40));
+      // Forme da provare: [prima della lettura, dopo, letture di prova]. L'indirizzo intero è quello usato da drkontos/Dashboard-fap-esp32-FIAT-DIESEL con lo stesso Vgate; l'ultima aspetta la risposta fino a un secondo.
+      const D = ['18E4', '3807', '192D'], G = 'ATSHDB33F1', L = 'ATSH18DA10F1', said = [];
+      for (const [on, off, ds] of b11 ? [[['ATSH7E0'], ['ATSH7DF'], D]] : [[['ATSHDA10F1'], [G], D], [[L], [G], D], [['ATSTFF', L], ['ATST32', G], D.slice(0, 1)]]) {
+        let x = ''; for (const a of on) { x = await this.cmd(a); if (!/OK/.test(x)) break; }
+        if (/OK/.test(x)) for (const d of ds) { x = await this.cmd('22' + d); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = [on, off]; break; } }
+        for (const a of off) await this.cmd(a);
+        said.push(on.join(' ') + ' ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 24)); if (this.mix) break;
+      }
+      this.why.push('Alfa diretto: ' + said.join(', '));
     }
     if (!only) { await this.cmd('ATD'); for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.cmd(c); }
     for (let base = 0; base < 0xC0; base += 32) {
@@ -222,8 +228,8 @@ class Session {
     return out;
   }
   async alfaRead(d) {
-    if (this.mix) await this.cmd(this.mix[0]);
-    const raw = await this.cmd('22' + d); if (this.mix) await this.cmd(this.mix[1]);
+    for (const a of this.mix ? this.mix[0] : []) await this.cmd(a);
+    const raw = await this.cmd('22' + d); for (const a of this.mix ? this.mix[1] : []) await this.cmd(a);
     const m = parse(raw).find(x => x.startsWith('62' + d)), A = ALFA[d];
     let v = null;
     if (m) { try { v = A[3](bytes(m).slice(3)); } catch (e) { } }
@@ -274,11 +280,14 @@ class Monitor {
     if (k === 'alt') { if (this.zr === undefined || v < this.zr || this.still(t)) this.zr = v; else if (v - this.zr >= 5) { this.up += v - this.zr; this.zr = v; } } // salita: solo gradini da 5 m, non il rumore
     if (k === 'maf') this.feed('hp', v * 1.2, t); // stessa stima di "Power from MAF": indicativa
     const f = (x, d = 0) => x.toFixed(d).replace('.', ',');
+    // Rigenerazione: decide l'avanzamento dichiarato dalla centralina (> 0,1%); la temperatura solo se quel dato manca.
+    if (k === 'aProg') this.regen(this.hold('regen', v > .1, v <= .1, t, 0), t);
     if (k === 'dpfIn') {
-      const r = this.hold('regen', v > 500, v < 400, t, 20);
-      if (this.c.regen.on) this.peak = Math.max(this.peak || 0, v);
-      if (r === 'on') { this.peak = v; this.event(t, 'regen', 1, `Rigenerazione FAP in corso (${f(v)} °C)`, 'Rigenerazione in corso. Se puoi, non spegnere il motore.'); }
-      if (r === 'off') { const c = this.c.regen, g = { t: c.from, min: (c.last - c.from) / 60, peak: this.peak }; this.regens.push(g); this.peak = 0; this.event(t, 'regenEnd', 0, `Rigenerazione finita: ${f(g.min, 1)} min oltre 500 °C, picco ${f(g.peak)} °C`, 'Rigenerazione finita.'); }
+      if (this.c.regen && this.c.regen.on) this.peak = Math.max(this.peak || 0, v);
+      if (!(t - this.at.aProg < 60)) this.regen(this.hold('regen', v > 500, v < 400, t, 20), t);
+    }
+    if (k === 'aKm') { // il contatore riparte da zero: il valore di prima è la distanza tra due rigenerazioni
+      const d = this.dpf || (this.dpf = { first: v, last: v, gaps: [] }); if (v < d.last - 1) d.gaps.push({ t, km: d.last, at: this.km }); d.last = v;
     }
     if (k === 'cool' && this.hold('hot', v >= 108, v <= 103, t, 5) === 'on') this.event(t, 'cool', 2, `Liquido motore a ${f(v)} °C`, `Attenzione. Temperatura motore ${f(v)} gradi.`);
     if (k === 'oil' && this.hold('oil', v >= 130, v <= 122, t, 5) === 'on') this.event(t, 'oil', 2, `Olio motore a ${f(v)} °C`, `Attenzione. Temperatura olio ${f(v)} gradi.`);
@@ -288,6 +297,12 @@ class Monitor {
       if (this.hold('highV', v > 15.6, v < 15.2, t, 10) === 'on') this.event(t, 'volt', 2, `Tensione alta: ${f(v, 1)} V`, 'Attenzione. Tensione troppo alta.');
     }
     if (k === 'load' && this.hold('full', v >= 95 && (this.v.spd || 0) > 100, v < 70, t, 15) === 'on') this.event(t, 'full', 0, `Pieno carico prolungato a ${f(this.v.spd)} km/h`);
+  }
+  regen(r, t) {
+    const f = (x, d = 0) => x.toFixed(d).replace('.', ','), c = this.c.regen, ecu = t - this.at.aProg < 60, p = this.v.aProg;
+    if (r === 'on') { this.peak = this.v.dpfIn || 0; this.nag = t; this.nags = 0; this.event(t, 'regen', 1, `Rigenerazione FAP in corso (${ecu ? f(p) + '%, dalla centralina' : f(this.v.dpfIn) + ' °C'})`, 'Rigenerazione in corso. Se puoi, non spegnere il motore.'); }
+    else if (r === 'off') { const g = { t: c.from, min: (c.last - c.from) / 60, peak: this.peak, km: this.km }; this.regens.push(g); this.peak = 0; this.event(t, 'regenEnd', 0, `Rigenerazione finita: ${f(g.min, 1)} min${ecu ? '' : ' oltre 500 °C'}, picco ${f(g.peak)} °C`, 'Rigenerazione finita.'); }
+    else if (c.on && t - this.nag >= 300 && this.nags < 6) { this.nag = t; this.nags++; const q = ecu ? `, ${f(p)}%` : ''; this.event(t, 'regenOn', 1, `Rigenerazione ancora in corso${q}`, `Rigenerazione ancora in corso${ecu ? `, al ${f(p)} per cento` : ''}. Se puoi, non spegnere il motore.`); } // al massimo mezz'ora di promemoria
   }
   still(t) { return this.v.spd === 0 && t - this.at.spd < 10; }
   // g dalla pendenza della velocità su 1,5 s (la centralina dà 1 km/h di risoluzione) e tempo 0-100
@@ -314,7 +329,7 @@ class Monitor {
     this.last = c;
     return fresh;
   }
-  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: this.ev, regens: this.regens, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null }; }
+  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: this.ev, regens: this.regens, dpf: this.dpf || null, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null }; }
 }
 
 const num = (x, d) => x == null || !Number.isFinite(x) ? '' : (+x.toFixed(d === undefined ? (Math.abs(x) < 20 ? 2 : 0) : d)).toString();
@@ -329,6 +344,23 @@ const faultAt = (f, sums = []) => {
   const at = seen(f.dtc, sums), d = PAST[f.dtc + '/' + f.run] || (at.startsWith('comparso') && at.slice(12)), run = f.run == null ? '' : `${f.run >= 3600 ? Math.floor(f.run / 3600) + ' h ' : ''}${Math.floor(f.run % 3600 / 60)} min dopo l'avviamento`;
   return `Quando: ${d || 'data non registrata dalla centralina'}${run && ', ' + run}.`;
 };
+// Storico delle rigenerazioni in tutti i viaggi, in righe di testo. Vale il contatore della centralina; dove manca, i km registrati dall'app.
+function fapLog(sums) {
+  const l = [...sums].sort((a, b) => a.t0 - b.t0), out = []; let last = null, cum = 0, at = null;
+  const day = t => when(t).split(',')[0], n0 = x => num(x, 0);
+  for (const s of l) {
+    const d = s.dpf;
+    if (d) {
+      if (last !== null && d.first < last - 1) { out.push(`${day(s.t0)}: avvenuta tra due letture, dopo almeno ${n0(last)} km`); at = cum; }
+      for (const g of d.gaps) { out.push(`${day(g.t)}: dopo ${n0(g.km)} km`); at = cum + g.at; }
+      last = d.last;
+    } else for (const g of s.regens || []) { const p = cum + (g.km || 0); out.push(`${day(g.t)}: ${at === null ? 'la prima vista dall\'app' : `dopo ${n0(p - at)} km registrati dall'app`}`); at = p; last = null; }
+    cum += s.km || 0;
+  }
+  const z = k => { for (let i = l.length - 1; i >= 0; i--) if (l[i].st[k]) return l[i].st[k].last; return null; }, a = z('aCnt'), b = z('aRegInt'), m = z('aRegKm'), k = z('aKm');
+  const e = [a !== null && `${n0(a)} in totale`, b !== null && `${n0(b)} interrotte`, m && `in media ogni ${n0(m)} km`, k !== null && `ultima ${n0(k)} km fa`].filter(Boolean);
+  return [...(e.length ? ['Dalla centralina: ' + e.join(', ')] : []), ...out.reverse().slice(0, 15)];
+}
 function table(rows, from, to, step, keys) {
   const bins = new Map();
   for (const [t, k, v] of rows) {
@@ -355,6 +387,7 @@ function report(trip, rows, others) {
   if (s.meteo && s.meteo.length) L.push('\n# Meteo (Open-Meteo, zona)\n' + s.meteo.map(x => `+${num((x.t - s.t0) / 60, 0)} min: ${x.text}`).join('\n'));
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);
   if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + faultAt(s.freeze, [...(others || []).map(o => o.sum), s]) + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));
+  const fl = fapLog(trip.src === 'demo' ? [s] : [...(others || []).map(o => o.sum), s]); if (fl.length) L.push('\n# Storico rigenerazioni FAP\n' + fl.join('\n'));
   L.push('\n# Eventi\n' + (s.ev.map(e => `${when(e.t)} (+${num((e.t - s.t0) / 60, 1)} min): ${e.text}`).join('\n') || 'Nessuno'));
   L.push('\n# Valori: minimo / media / massimo (n letture)\nPotenza = massa aria × 1,2, stima. Turbo da PID standard: satura a circa 1,55 bar. Valori Alfa richiesti e misurati: letti a qualche secondo di distanza, confrontabili solo a regime stabile.' + '\n' + Object.keys(s.st).map(k => { const x = s.st[k]; return `${META[k][0]}${META[k][2] ? ' [formula non verificata]' : ''}: ${num(x.min)} / ${num(x.sum / x.n)} / ${num(x.max)} ${META[k][1]} (${x.n})`; }).join('\n'));
   if (others && others.length) L.push('\n# Viaggi precedenti\ndata, km, aria max g/s, liquido max, rail max, FAP max, rigenerazioni, codici\n' + others.slice(0, 10).map(o => { const q = o.sum, m = k => q.st[k] ? num(q.st[k].max, 0) : ''; return [when(q.t0).replace(',', ''), num(q.km, 0), m('maf'), m('cool'), m('rail'), m('dpfIn'), q.regens.length, q.codes ? [...q.codes.stored, ...q.codes.pending].join(' ') || 'nessuno' : 'non letti'].join(', '); }).join('\n'));
@@ -441,5 +474,5 @@ function track(rows, k, steps) {
   return out.filter(x => x.c.length > 1);
 }
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { along, track, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, seen, faultAt, importCsv, FakeCar, when, num };
+G.Core = { along, track, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);
