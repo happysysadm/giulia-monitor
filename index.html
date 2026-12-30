@@ -95,7 +95,7 @@ const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace
 const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
 const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin'].includes(k) ? 1 : ['gLon', 'gTot'].includes(k) ? 2 : 0;
 
-const VER = '30/12 A'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '30/12 B'; $('#ver').textContent = 'Versione ' + VER;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && !T && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
 addEventListener('load', () => fresher().catch(() => { })); document.addEventListener('visibilitychange', () => { if (!document.hidden && !T) fresher().catch(() => { }); });
 
@@ -271,26 +271,37 @@ function wayNow() { // tempo e strada che restano, da dove sei
 }
 const phone = matchMedia('(pointer:coarse)').matches; // sul telefono c'è l'app di Waze: si apre solo se la chiedi
 $('#dest').oninput = e => { $('#wz').hidden = true; if (!e.target.value && D) { D = null; $('#gom').textContent = ''; redraw(); wayGo(); } };
+// preferito: "nome" oppure "nome@lat,lon"
+function favs() { return JSON.parse(localStorage.getItem('fav') || '[]').map(x => { const m = /^(.*)@(-?[\d.]+),(-?[\d.]+)$/.exec(x); return m ? { n: m[1], a: +m[2], o: +m[3] } : { n: x }; }); }
 $('#go').onsubmit = async e => {
   e.preventDefault(); $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null;
   try {
     const near = mapN ? `&lat=${mapN.a.toFixed(1)}&lon=${mapN.o.toFixed(1)}` : '';
-    const q = $('#dest').value; let x = null;
-    if (/\d/.test(q)) try { // con un numero: prima gli indirizzi ufficiali francesi, più precisi; vale solo se combacia bene
+    const q = $('#dest').value, own = favs().find(f => f.n === q && f.a); let x = own ? { geometry: { coordinates: [own.o, own.a] }, properties: { name: own.n, src: 'punto salvato' } } : null;
+    if (!x && /\d/.test(q)) try { // con un numero: prima gli indirizzi ufficiali francesi, più precisi; vale solo se combacia bene
       const f = (await (await fetch('https://data.geopf.fr/geocodage/search?limit=1&q=' + encodeURIComponent(q))).json()).features[0];
       if (f && f.properties.type === 'housenumber' && f.properties.score > .7) x = { geometry: f.geometry, properties: { ...f.properties, name: '', country: 'Francia', src: 'Base Adresse Nationale' } };
     } catch (e) { }
     if (!x) { const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q) + near); if (!r.ok) throw new Error('ricerca non disponibile'); x = (await r.json()).features[0]; }
     if (!x) throw new Error('indirizzo non trovato');
     const [o, a] = x.geometry.coordinates, i = x.properties; D = { q: a.toFixed(5) + ',' + o.toFixed(5) };
-    $('#gom').textContent = [i.name, [i.housenumber, i.street].filter(Boolean).join(' '), i.city, i.country].filter(Boolean).join(', ') + ' · indirizzi © ' + (i.src || 'OpenStreetMap');
+    $('#gom').textContent = [i.name, [i.housenumber, i.street].filter(Boolean).join(' '), i.city, i.country].filter(Boolean).join(', ') + ' · ' + (i.src === 'punto salvato' ? i.src : 'indirizzi © ' + (i.src || 'OpenStreetMap'));
     $('#wz').href = `https://waze.com/ul?ll=${D.q}&navigate=yes`; $('#wz').hidden = !phone; redraw(); wayGo(); $('#dest').blur();
   } catch (x) { $('#gom').textContent = 'Non riesco: ' + x.message; }
 };
 // destinazioni salvate: stanno solo su questo telefono. Arrivano da un link #preferiti=uno|due, che il browser non invia al sito.
 if (location.hash.startsWith('#preferiti=')) { try { localStorage.setItem('fav', JSON.stringify(decodeURIComponent(location.hash.slice(11)).split('|').map(x => x.trim()).filter(Boolean).slice(0, 12))); } catch (e) { } history.replaceState(null, '', location.pathname + '#mappe'); }
-{ const f = JSON.parse(localStorage.getItem('fav') || '[]'), e = $('#fav'); e.hidden = !f.length; e.innerHTML = '<option value="">★</option>' + f.map(x => `<option>${esc(x)}</option>`).join('');
-  e.onchange = () => { if (!e.value) return; $('#dest').value = e.value; e.value = ''; $('#go').requestSubmit(); }; }
+function favDraw() {
+  const f = favs(), e = $('#fav'); e.hidden = !f.length; e.innerHTML = '<option value="">★</option>' + f.map(x => `<option>${esc(x.n)}</option>`).join('') + '<option value="+">Sono arrivato: salva questo punto</option>';
+}
+$('#fav').onchange = e => {
+  const v = e.target.value; e.target.value = ''; if (!v) return;
+  if (v !== '+') { $('#dest').value = v; return $('#go').requestSubmit(); }
+  const n = $('#dest').value.trim(); if (!n || !mapN) { $('#gom').textContent = n ? 'Manca la posizione GPS.' : 'Prima scegli o scrivi il nome del posto.'; return; }
+  const f = favs(), i = f.findIndex(x => x.n === n), p = `${n}@${mapN.a.toFixed(5)},${mapN.o.toFixed(5)}`, all = f.map(x => x.a ? `${x.n}@${x.a},${x.o}` : x.n); if (i < 0) all.push(p); else all[i] = p;
+  localStorage.setItem('fav', JSON.stringify(all)); favDraw(); $('#gom').textContent = 'Salvato: ' + n + ' è qui.';
+};
+favDraw();
 if (location.hash === '#mappe') maps(true); // segnalibro che apre già le mappe
 
 /* viaggio in corso */
