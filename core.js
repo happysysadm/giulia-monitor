@@ -428,6 +428,18 @@ function along(line, a, o) {
   }
   return { off, left: sum ? 1 - at / sum : 0 };
 }
+// Percorso fatto: righe [t, 'pos', lat, lon] -> tratti [[lon, lat], …] con lo stesso colore; i è la fascia del valore k, null se manca. Un buco nel GPS interrompe la linea.
+function track(rows, k, steps) {
+  const out = []; let v = null, tv = 0, last = null, cur = null;
+  for (const r of rows) {
+    if (r[1] === k) { v = r[2]; tv = r[0]; continue; } if (r[1] !== 'pos') continue;
+    const p = [r[3], r[2]], i = v === null || r[0] - tv > 30 ? null : steps.filter(x => v >= x).length;
+    if (!last || r[0] - last.t > 60) out.push(cur = { i, c: [p] });
+    else if (cur.i === i) cur.c.push(p); else out.push(cur = { i, c: [last.p, p] });
+    last = { p, t: r[0] };
+  }
+  return out.filter(x => x.c.length > 1);
+}
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { along, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, seen, faultAt, importCsv, FakeCar, when, num };
+G.Core = { along, track, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, seen, faultAt, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);

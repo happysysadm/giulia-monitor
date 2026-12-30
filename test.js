@@ -56,6 +56,9 @@ const run = async (single) => {
     const car = new C.FakeCar(), rep = car.reply.bind(car), got = {}; let h = ''; car.send = async c => { assert(C.allowed(c), c); if (c.startsWith('ATSH')) h = c; const no = c.startsWith('22') ? h !== 'ATSHDA10F1' : h === 'ATSHDA10F1'; return (c === 'ATDPN' ? 'A7\r' : no && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
     const s = new C.Session(car, { info() { }, value(k, v) { got[k] = v; }, codes() { }, cycle(n) { if (n > 300) s.stop = true; } }); await s.init(); assert(!s.phys && s.mix); await s.loop(); assert(got.rpm > 0 && got.aKm === 290 && got.aDpf > 0, JSON.stringify(got));
   }
+  { const T = C.track([[0, 'spd', 20], [1, 'pos', 43, 5], [4, 'pos', 43.001, 5], [5, 'spd', 100], [7, 'pos', 43.002, 5], [200, 'pos', 43.1, 5], [203, 'pos', 43.101, 5]], 'spd', [50, 90, 130]);
+    assert.deepStrictEqual(T, [{ i: 0, c: [[5, 43], [5, 43.001]] }, { i: 2, c: [[5, 43.001], [5, 43.002]] }, { i: null, c: [[5, 43.1], [5, 43.101]] }]); }
+  { const M = new C.Monitor(); M.feed('spd', 5, 1); assert(!/43\.21/.test(C.report({ src: 'auto', sum: M.summary() }, [[1, 'spd', 5], [1, 'pos', 43.2155, 5.5452]], []))); } // la posizione non entra nel rapporto
   // ogni allarme: scatta una volta sola oltre soglia, e mai appena sotto
   const al1 = (k, v, pre = {}) => { const M = new C.Monitor(); for (let t = 0; t < 90; t++) { M.feed('rpm', 900, t); for (const q in pre) M.feed(q, pre[q], t); M.feed(k, v, t); } return M.ev.map(e => e.type).join(); };
   for (const [k, si, no, tipo, pre] of [['cool', 108, 107, 'cool'], ['oil', 130, 129, 'oil'], ['volt', 12.1, 12.2, 'volt'], ['volt', 15.7, 15.6, 'volt'], ['dpfIn', 501, 500, 'regen'], ['load', 95, 94, 'full', { spd: 101 }], ['load', 100, 100, 'full', { spd: 100 }]]) {
