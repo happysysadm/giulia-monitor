@@ -68,6 +68,23 @@ const run = async (single) => {
     const L = C.fapLog([S(B + 3 * D, 40, { dpf: { first: 20, last: 60, gaps: [] }, st: { aCnt: { last: 412 } } }), S(B, 50, { regens: [{ t: B, km: 10 }] }), S(B + D, 100, { regens: [{ t: B + D, km: 30 }] }), S(B + 2 * D, 40, { dpf: { first: 100, last: 140, gaps: [] } }), S(B + 4 * D, 40, { dpf: { first: 60, last: 5, gaps: [{ t: B + 4 * D, km: 95, at: 35 }] } })]);
     assert(L.length === 5 && /412 in totale/.test(L[0]) && /dopo 95 km$/.test(L[1]) && /almeno 140 km/.test(L[2]) && /dopo 70 km registrati/.test(L[3]) && /la prima/.test(L[4]), L.join('|'));
   }
+  { // guida automatica: 20 -> 155 km/h in 30 s su una salita del 3%, poi frenata a 0,5 g; e rilettura delle misure salvate con lo stesso esito
+    const M = new C.Monitor(), raw = []; let v = 20, z = 100; const put = (k, x, t) => { M.feed(k, x, t); raw.push([t, k, x]); };
+    for (let i = 0; i < 160; i++) { const t = i / 2; if (t > 20 && t <= 50) v = 20 + (t - 20) * 4.5; if (t > 60 && t <= 65) v = 155 - (t - 60) * 17.65; z += v / 3.6 / 2 * .03; put('rpm', 3000, t); put('load', 98, t); put('maf', 190, t); put('spd', Math.round(v), t); if (i % 4 === 0) put('alt', z, t); }
+    const s = M.summary(), p = s.pulls[0]; assert.strictEqual(s.pulls.length, 1); assert(p.from <= 22 && p.to === 155 && Math.abs(p.s - 30) < 2 && Math.abs(p.g - .127) < .03 && Math.round(p.hp) === 228 && Math.abs(p.slope - 3) < .4, JSON.stringify(p));
+    assert.strictEqual(s.brakes.length, 1); assert(Math.abs(s.brakes[0].g - .5) < .05 && s.brakes[0].from === 155, JSON.stringify(s.brakes)); assert(Math.abs(M.v.slope - 3) < .3, M.v.slope);
+    const X = C.expand(raw); assert.deepStrictEqual(X.sum.pulls, s.pulls); assert(X.rows.some(r => r[1] === 'gLon') && X.rows.some(r => r[1] === 'hp') && /Accelerazione forte: da 2\d a 155/.test(C.report({ src: 'auto', sum: s }, raw, [])));
+    const W = new C.Monitor(); for (let t = 0; t < 60; t += .5) { W.feed('load', 40, t); W.feed('spd', Math.min(50, Math.round(t * 2)), t); } assert.strictEqual(W.pulls.length, 0); // partenza tranquilla
+  }
+  { // curva: 72 km/h, 10°/s = 0,356 g, passando da 350° a 10°; a sinistra negativo; da fermi niente
+    const T = new C.Turn(); let g; for (let t = 0; t < 6; t++) g = T.feed((340 + t * 10) % 360, 20, t); assert(Math.abs(g - .356) < .01, g); assert(Math.abs(C.lean(g) - 19.6) < .3);
+    const U = new C.Turn(); for (let t = 0; t < 6; t++) g = U.feed((380 - t * 10) % 360, 20, t); assert(Math.abs(g + .356) < .01, g); assert.strictEqual(U.feed(90, 1, 9), null); assert.strictEqual(U.feed(null, 20, 10), null);
+  }
+  { // motore spento a metà rigenerazione: un solo avviso, anche se il quadro resta acceso; e riparte se riprende
+    const M = new C.Monitor(); for (let t = 0; t < 200; t += 5) { M.feed('rpm', t < 100 || t > 150 ? 1500 : 0, t); M.feed('aProg', 40, t); } assert.deepStrictEqual(M.ev.map(e => e.type), ['regen', 'regenCut', 'regen']); assert(M.regens[0].cut);
+    const S = (i, volt) => ({ t0: i, km: 40, st: { cool: { max: 95 } }, regens: [], start: { volt, warm: 12 } }), h = C.health([S(1, 13.6), S(2, 13.5), S(3, 13.7), S(4, 13.6), S(5, 12.5)]); assert(h[0].bad && /12,5 V, di solito 13,6/.test(h[0].text) && !h[1].bad && !h[2].bad); assert(/sto imparando/.test(C.health([S(1, 13), S(2, 12)])[0].text));
+    assert(/<trkpt lat="43.1" lon="5.2"><ele>12.0<\/ele>/.test(C.gpx([[1, 'alt', 12], [2, 'pos', 43.1, 5.2]], 'x')));
+  }
   { const T = C.track([[0, 'spd', 20], [1, 'pos', 43, 5], [4, 'pos', 43.001, 5], [5, 'spd', 100], [7, 'pos', 43.002, 5], [200, 'pos', 43.1, 5], [203, 'pos', 43.101, 5]], 'spd', [50, 90, 130]);
     assert.deepStrictEqual(T, [{ i: 0, c: [[5, 43], [5, 43.001]] }, { i: 2, c: [[5, 43.001], [5, 43.002]] }, { i: null, c: [[5, 43.1], [5, 43.101]] }]); }
   { const M = new C.Monitor(); M.feed('spd', 5, 1); assert(!/43\.21/.test(C.report({ src: 'auto', sum: M.summary() }, [[1, 'spd', 5], [1, 'pos', 43.2155, 5.5452]], []))); } // la posizione non entra nel rapporto

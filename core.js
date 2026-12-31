@@ -71,7 +71,7 @@ const META = {};
 for (const p in PIDS) for (const [k, n, u] of PIDS[p][1]) META[k] = [n, u];
 for (const d in ALFA) META[ALFA[d][0]] = [ALFA[d][1], ALFA[d][2], 1];
 META.boost = ['Turbo', 'bar']; META.hp = ['Potenza stimata', 'CV'];
-META.alt = ['Quota (GPS)', 'm s.l.m.']; META.gLon = ['g accelerazione/frenata', 'g']; META.gTot = ['g totale (telefono)', 'g'];
+META.alt = ['Quota (GPS)', 'm s.l.m.']; META.gLon = ['g accelerazione/frenata', 'g']; META.gTot = ['g totale (telefono)', 'g']; META.gLat = ['g in curva (GPS, + a destra)', 'g']; META.slope = ['Pendenza (GPS)', '%'];
 
 // Letture Alfa che cambiano in fretta: tre turni su quattro; le altre si dividono il quarto.
 const QUICK = ['380B', '1959', '195A', '189F', '18A0', '1946', '1947', '193D', '193C', '192D'];
@@ -156,6 +156,20 @@ class Gforce {
     return Math.hypot(...this.f) / 9.80665;
   }
 }
+
+// g in curva dal GPS: velocità × rapidità con cui gira la direzione. Positivo a destra. Non chiede permessi e non dipende da come è fissato il telefono.
+class Turn {
+  constructor() { this.q = []; }
+  feed(h, v, t) {
+    const q = this.q, l = q[q.length - 1];
+    if (!Number.isFinite(h) || h < 0 || !(v > 5.5)) { q.length = 0; return null; }
+    if (l && t - l[0] < .5) return null; if (l && t - l[0] > 3) q.length = 0;
+    q.push([t, q.length ? l[1] + ((h - l[1]) % 360 + 540) % 360 - 180 : h, v]); while (t - q[0][0] > 2.5) q.shift();
+    const d = t - q[0][0]; if (d < .9) return null;
+    const g = (v + q[0][2]) / 2 * (q[q.length - 1][1] - q[0][1]) * Math.PI / 180 / d / 9.80665; return Math.abs(g) < 1.2 ? g : null;
+  }
+}
+const lean = g => Math.atan(Math.abs(g)) * 180 / Math.PI; // piega che avrebbe una moto nella stessa curva
 
 // Sessione: io.send(cmd) -> testo fino a '>'. Ogni comando passa da allowed().
 class Session {
@@ -255,7 +269,7 @@ class Session {
 
 // Regole. t in secondi. Stesso motore per l'auto e per i vecchi log.
 class Monitor {
-  constructor(onEvent) { this.onEvent = onEvent || (() => { }); this.st = {}; this.c = {}; this.v = {}; this.at = {}; this.ev = []; this.km = 0; this.regens = []; this.t0 = null; this.t1 = null; this.n = 0; this.engT = -1e9; this.sp = []; this.up = 0; this.meteo = []; }
+  constructor(onEvent) { this.onEvent = onEvent || (() => { }); this.st = {}; this.c = {}; this.v = {}; this.at = {}; this.ev = []; this.km = 0; this.regens = []; this.t0 = null; this.t1 = null; this.n = 0; this.engT = -1e9; this.sp = []; this.up = 0; this.meteo = []; this.pulls = []; this.brakes = []; this.turns = { r: 0, l: 0 }; this.zs = []; this.start = {}; }
   event(t, type, sev, text, say) { const e = { t, type, sev, text, say }; this.ev.push(e); this.onEvent(e); return e; }
   hold(name, active, clear, t, secs) {
     const s = this.c[name] || (this.c[name] = { on: false });
@@ -281,14 +295,19 @@ class Monitor {
     if (k === 'maf') this.feed('hp', v * 1.2, t); // stessa stima di "Power from MAF": indicativa
     const f = (x, d = 0) => x.toFixed(d).replace('.', ',');
     // Rigenerazione: decide l'avanzamento dichiarato dalla centralina (> 0,1%); la temperatura solo se quel dato manca.
-    if (k === 'aProg') this.regen(this.hold('regen', v > .1, v <= .1, t, 0), t);
+    const off = this.v.rpm === 0; if (k === 'rpm' && off) this.cut(t);
+    if (k === 'aProg' && !off) this.regen(this.hold('regen', v > .1, v <= .1, t, 0), t);
     if (k === 'dpfIn') {
       if (this.c.regen && this.c.regen.on) this.peak = Math.max(this.peak || 0, v);
-      if (!(t - this.at.aProg < 60)) this.regen(this.hold('regen', v > 500, v < 400, t, 20), t);
+      if (!off && !(t - this.at.aProg < 60)) this.regen(this.hold('regen', v > 500, v < 400, t, 20), t);
     }
     if (k === 'aKm') { // il contatore riparte da zero: il valore di prima è la distanza tra due rigenerazioni
       const d = this.dpf || (this.dpf = { first: v, last: v, gaps: [] }); if (v < d.last - 1) d.gaps.push({ t, km: d.last, at: this.km }); d.last = v;
     }
+    if (k === 'gLon') { this.pull(v, t); this.brake(v, t); }
+    if (k === 'alt') this.grade(v, t);
+    if (k === 'gLat') { const a = Math.abs(v); if (a >= .2) this.inTurn = v > 0 ? 'r' : 'l'; else if (a < .12 && this.inTurn) { this.turns[this.inTurn]++; this.inTurn = null; } }
+    this.begin(k, v, t);
     if (k === 'cool' && this.hold('hot', v >= 108, v <= 103, t, 5) === 'on') this.event(t, 'cool', 2, `Liquido motore a ${f(v)} °C`, `Attenzione. Temperatura motore ${f(v)} gradi.`);
     if (k === 'oil' && this.hold('oil', v >= 130, v <= 122, t, 5) === 'on') this.event(t, 'oil', 2, `Olio motore a ${f(v)} °C`, `Attenzione. Temperatura olio ${f(v)} gradi.`);
     if (k === 'volt') {
@@ -297,6 +316,39 @@ class Monitor {
       if (this.hold('highV', v > 15.6, v < 15.2, t, 10) === 'on') this.event(t, 'volt', 2, `Tensione alta: ${f(v, 1)} V`, 'Attenzione. Tensione troppo alta.');
     }
     if (k === 'load' && this.hold('full', v >= 95 && (this.v.spd || 0) > 100, v < 70, t, 15) === 'on') this.event(t, 'full', 0, `Pieno carico prolungato a ${f(this.v.spd)} km/h`);
+  }
+  // Partenza a freddo: tensione media nei primi 4 minuti di motore e minuti per arrivare a 80 °C
+  begin(k, v, t) {
+    const s = this.start; if (k === 'rpm' && v > 500 && s.t === undefined) s.t = t; if (s.t === undefined) return;
+    if (k === 'volt' && t - s.t < 240 && this.v.rpm > 500) { s.n = (s.n || 0) + 1; s.sum = (s.sum || 0) + v; s.volt = s.sum / s.n; }
+    if (k === 'cool') { if (s.cool === undefined) s.cool = v; if (s.cool < 40 && v >= 80 && s.warm === undefined) s.warm = (t - s.t) / 60; }
+  }
+  // Pendenza sugli ultimi 300 m circa: il GPS sbaglia di qualche metro, su meno strada sarebbe rumore
+  grade(z, t) {
+    const q = this.zs, d = this.km * 1000; q.push([d, z, t]); while (q.length > 2 && (d - q[1][0] >= 300 || t - q[0][2] > 60)) q.shift();
+    const m = d - q[0][0], p = (z - q[0][1]) / m * 100; if (m >= 200 && t - q[0][2] <= 60 && Math.abs(p) < 25) this.feed('slope', p, t);
+  }
+  // Accelerazione forte: almeno 30 km/h in più, a pieno carico o con almeno 0,3 g. Un cambio marcia non la spezza.
+  pull(g, t) {
+    const f = (x, d = 0) => x.toFixed(d).replace('.', ','), v = this.v, z = t - this.at.alt < 6 ? v.alt : undefined; let p = this.run; // quota vecchia: meglio nessuna pendenza
+    if (p && (t - p.last > 3 || g < -.1 || (g < .02 && t - p.up > 2.5))) {
+      this.run = null; const m = (p.km1 - p.km) * 1000, o = { t: p.t, from: p.v0, to: p.v1, s: p.t1 - p.t, g: p.g, hp: p.hp, rpm: p.rpm, load: p.load, slope: m >= 200 && p.z !== undefined && p.z1 !== undefined ? (p.z1 - p.z) / m * 100 : null };
+      if (o.to - o.from >= 30 && (o.g >= .3 || o.load >= 90)) { this.pulls.push(o); this.event(p.t, 'pull', 0, `Accelerazione forte: da ${f(o.from)} a ${f(o.to)} km/h in ${f(o.s)} s, ${f(o.g, 2)} g${o.hp ? `, ${f(o.hp)} CV stimati` : ''}${o.slope === null ? '' : `, pendenza ${f(o.slope, 1)}%`}`); }
+      p = null;
+    }
+    if (!p) { if (g < .08) return; const q = this.sp[0]; p = this.run = { t: q[0], v0: q[1], v1: q[1], t1: t, g: 0, hp: 0, rpm: 0, load: 0, km: this.km, km1: this.km, z, z1: z }; }
+    p.last = t; if (g >= .02) p.up = t; p.g = Math.max(p.g, g); for (const k of ['hp', 'rpm', 'load']) if (t - this.at[k] < 5) p[k] = Math.max(p[k], v[k]);
+    if (v.spd > p.v1) { p.v1 = v.spd; p.t1 = t; p.km1 = this.km; p.z1 = z; }
+  }
+  brake(g, t) {
+    const f = (x, d = 0) => x.toFixed(d).replace('.', ','); let p = this.stop;
+    if (p && (t - p.last > 3 || g > -.1)) { this.stop = null; if (p.g <= -.4) { const o = { t: p.t, from: p.v0, to: p.v1, g: -p.g }; this.brakes.push(o); this.event(p.t, 'brake', 0, `Frenata forte: da ${f(o.from)} a ${f(o.to)} km/h, ${f(o.g, 2)} g`); } p = null; }
+    if (!p) { if (g > -.25) return; p = this.stop = { t: this.sp[0][0], v0: this.sp[0][1], g: 0 }; }
+    p.last = t; p.v1 = this.v.spd; p.g = Math.min(p.g, g);
+  }
+  cut(t) { // motore spento durante la rigenerazione
+    const c = this.c.regen; if (!c || !c.on) return; c.on = false; this.regens.push({ t: c.since, min: (c.last - c.since) / 60, peak: this.peak, km: this.km, cut: true }); c.since = null; this.peak = 0;
+    this.event(t, 'regenCut', 1, 'Rigenerazione FAP interrotta: motore spento prima della fine', 'Rigenerazione interrotta. Appena puoi, guida ancora qualche minuto.');
   }
   regen(r, t) {
     const f = (x, d = 0) => x.toFixed(d).replace('.', ','), c = this.c.regen, ecu = t - this.at.aProg < 60, p = this.v.aProg;
@@ -329,9 +381,38 @@ class Monitor {
     this.last = c;
     return fresh;
   }
-  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: this.ev, regens: this.regens, dpf: this.dpf || null, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null }; }
+  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: this.ev, regens: this.regens, pulls: this.pulls, brakes: this.brakes, turns: this.turns, start: this.start, dpf: this.dpf || null, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null }; }
 }
 
+// Rilegge le misure salvate: aggiunge i valori ricavati (turbo, CV, g, pendenza), che non occupano memoria, e rifà il riassunto con le regole di oggi.
+function expand(rows) {
+  const out = []; class Tap extends Monitor { feed(k, v, t) { if (Number.isFinite(v)) out.push([t, k, v]); super.feed(k, v, t); } }
+  const m = new Tap(); for (const r of rows) if (r[1] === 'pos') out.push(r); else m.feed(r[1], r[2], r[0]); return { rows: out, sum: m.summary() };
+}
+// Confronto dell'ultimo viaggio con i tuoi precedenti: il riferimento è la tua auto, non un valore di libretto.
+const HEALTH = [['Tensione nei primi 4 minuti', 'V', 1, s => s.start && s.start.volt, (x, m) => x < m - .4], ['Minuti per arrivare a 80 °C', 'min', 0, s => s.start && s.start.warm, (x, m) => x > m * 1.5 + 1], ['Liquido, massimo', '°C', 0, s => s.st.cool && s.st.cool.max, (x, m) => x > m + 8], ['Tensione media del viaggio', 'V', 1, s => s.st.volt && s.st.volt.sum / s.st.volt.n, (x, m) => Math.abs(x - m) > .5]];
+function health(sums) {
+  const l = sums.filter(s => s.km > 3).sort((a, b) => a.t0 - b.t0), last = l[l.length - 1], out = []; if (!last) return out;
+  for (const [n, u, d, get, bad] of HEALTH) {
+    const x = get(last), h = l.slice(0, -1).map(get).filter(Number.isFinite).slice(-20).sort((a, b) => a - b); if (!Number.isFinite(x)) continue;
+    const m = h.length ? (h[h.length - 1 >> 1] + h[h.length >> 1]) / 2 : null, f = y => y.toFixed(d).replace('.', ',') + ' ' + u, ok = h.length >= 4;
+    out.push({ bad: ok && bad(x, m), text: `${n}: ${f(x)}, ${ok ? `di solito ${f(m)}${bad(x, m) ? '. Diverso dal solito: da controllare' : ''}` : `sto imparando (${h.length} viaggi su 4)`}` });
+  }
+  return out;
+}
+function gpx(rows, name) {
+  let z = null, o = ''; for (const r of rows) { if (r[1] === 'alt') z = r[2]; if (r[1] === 'pos') o += `<trkpt lat="${r[2]}" lon="${r[3]}">${z === null ? '' : `<ele>${z.toFixed(1)}</ele>`}<time>${new Date(r[0] * 1000).toISOString()}</time></trkpt>\n`; }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Giulia Monitor" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${name}</name><trkseg>\n${o}</trkseg></trk></gpx>\n`;
+}
+// Numeri della guida, per la pagina del viaggio e per il rapporto
+function drive(s) {
+  const x = s.st, f = (y, d = 0) => y.toFixed(d).replace('.', ','), o = [], a = x.gLat && Math.max(Math.abs(x.gLat.min), Math.abs(x.gLat.max));
+  if (x.spd) o.push(['Velocità massima', f(x.spd.max) + ' km/h']); if (x.hp) o.push(['Potenza massima stimata', f(x.hp.max) + ' CV']);
+  if (x.gLon) o.push(['Accelerazione massima', f(Math.max(0, x.gLon.max), 2) + ' g'], ['Frenata massima', f(Math.max(0, -x.gLon.min), 2) + ' g']);
+  if (a) o.push(['In curva, massimo', `${f(a, 2)} g, come una piega di ${f(lean(a))}°`]); if (a && s.turns) o.push(['Curve decise', `${s.turns.r} a destra, ${s.turns.l} a sinistra`]);
+  if (x.slope) o.push(['Pendenza', `da ${f(x.slope.min, 1)} a ${f(x.slope.max, 1)}%`]); if (s.pulls) o.push(['Accelerazioni forti', '' + s.pulls.length], ['Frenate forti', '' + s.brakes.length]);
+  return o;
+}
 const num = (x, d) => x == null || !Number.isFinite(x) ? '' : (+x.toFixed(d === undefined ? (Math.abs(x) < 20 ? 2 : 0) : d)).toString();
 const when = t => new Date(t * 1000).toLocaleString('it-IT', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'medium' });
 // La centralina non registra data e ora di un guasto: si usa la prima volta che l'app ha visto il codice, e il tempo dall'avviamento.
@@ -354,7 +435,7 @@ function fapLog(sums) {
       if (last !== null && d.first < last - 1) { out.push(`${day(s.t0)}: avvenuta tra due letture, dopo almeno ${n0(last)} km`); at = cum; }
       for (const g of d.gaps) { out.push(`${day(g.t)}: dopo ${n0(g.km)} km`); at = cum + g.at; }
       last = d.last;
-    } else for (const g of s.regens || []) { const p = cum + (g.km || 0); out.push(`${day(g.t)}: ${at === null ? 'la prima vista dall\'app' : `dopo ${n0(p - at)} km registrati dall'app`}`); at = p; last = null; }
+    } else for (const g of s.regens || []) { const p = cum + (g.km || 0); out.push(`${day(g.t)}: ${at === null ? 'la prima vista dall\'app' : `dopo ${n0(p - at)} km registrati dall'app`}${g.cut ? ', interrotta' : ''}`); at = p; last = null; }
     cum += s.km || 0;
   }
   const z = k => { for (let i = l.length - 1; i >= 0; i--) if (l[i].st[k]) return l[i].st[k].last; return null; }, a = z('aCnt'), b = z('aRegInt'), m = z('aRegKm'), k = z('aKm');
@@ -372,7 +453,7 @@ function table(rows, from, to, step, keys) {
 }
 // Testo compatto per Claude: numeri già riassunti, mai valori inventati al posto dei mancanti.
 function report(trip, rows, others) {
-  const s = trip.sum, dur = s.t1 - s.t0, L = [];
+  rows = expand(rows).rows; const s = trip.sum, dur = s.t1 - s.t0, L = [];
   L.push("Sei il mio meccanico di fiducia. Analizza questo viaggio della mia Alfa Giulia 2.2 diesel 150 CV automatica del 2017 con mappa Stage 1 (al banco 215,8 CV e 556,9 Nm). Rispondi in italiano: 1) stato in una riga; 2) errori e anomalie, distinguendo fatti e ipotesi; 3) rigenerazioni FAP; 4) differenze dai viaggi precedenti; 5) cosa controllare. Se un dato manca, dillo e non stimarlo.");
   L.push(`\n# Viaggio ${when(s.t0)}${trip.src === 'demo' ? ' — SIMULAZIONE, dati inventati' : ''}\nDurata ${num(dur / 60, 0)} min, ${num(s.km, 1)} km, ${s.n} letture`);
   const c = s.codes;
@@ -388,11 +469,13 @@ function report(trip, rows, others) {
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);
   if (s.freeze) L.push('\n# Freeze frame ' + s.freeze.dtc + '\n' + faultAt(s.freeze, [...(others || []).map(o => o.sum), s]) + '\n' + Object.keys(s.freeze).filter(k => META[k]).map(k => `${META[k][0]}: ${num(s.freeze[k])} ${META[k][1]}`).join('\n'));
   const fl = fapLog(trip.src === 'demo' ? [s] : [...(others || []).map(o => o.sum), s]); if (fl.length) L.push('\n# Storico rigenerazioni FAP\n' + fl.join('\n'));
+  L.push('\n# Guida\nPendenza e g in curva: stime dal GPS.\n' + drive(s).map(x => x.join(': ')).join('\n'));
+  if (trip.src !== 'demo') { const h = health([...(others || []).map(o => o.sum), s]); if (h.length) L.push('\n# Confronto con i viaggi precedenti\n' + h.map(x => x.text).join('\n')); }
   L.push('\n# Eventi\n' + (s.ev.map(e => `${when(e.t)} (+${num((e.t - s.t0) / 60, 1)} min): ${e.text}`).join('\n') || 'Nessuno'));
   L.push('\n# Valori: minimo / media / massimo (n letture)\nPotenza = massa aria × 1,2, stima. Turbo da PID standard: satura a circa 1,55 bar. Valori Alfa richiesti e misurati: letti a qualche secondo di distanza, confrontabili solo a regime stabile.' + '\n' + Object.keys(s.st).map(k => { const x = s.st[k]; return `${META[k][0]}${META[k][2] ? ' [formula non verificata]' : ''}: ${num(x.min)} / ${num(x.sum / x.n)} / ${num(x.max)} ${META[k][1]} (${x.n})`; }).join('\n'));
   if (others && others.length) L.push('\n# Viaggi precedenti\ndata, km, aria max g/s, liquido max, rail max, FAP max, rigenerazioni, codici\n' + others.slice(0, 10).map(o => { const q = o.sum, m = k => q.st[k] ? num(q.st[k].max, 0) : ''; return [when(q.t0).replace(',', ''), num(q.km, 0), m('maf'), m('cool'), m('rail'), m('dpfIn'), q.regens.length, q.codes ? [...q.codes.stored, ...q.codes.pending].join(' ') || 'nessuno' : 'non letti'].join(', '); }).join('\n'));
   if (trip.lean) { L.push('\n# Andamento\nCancellato: viaggio di oltre 30 giorni fa, resta il riassunto.'); return L.join('\n'); }
-  const keys = ['rpm', 'spd', 'maf', 'boost', 'load', 'rail', 'cool', 'dpfIn', 'volt', 'alt', 'gLon'].filter(k => s.st[k]), step = Math.max(5, Math.ceil(dur / 200));
+  const keys = ['rpm', 'spd', 'maf', 'boost', 'load', 'rail', 'cool', 'dpfIn', 'volt', 'alt', 'slope', 'gLon'].filter(k => s.st[k]), step = Math.max(5, Math.ceil(dur / 200));
   L.push(`\n# Andamento, un punto ogni ${step} s (aria e turbo: massimo; altri: media)\n` + table(rows, s.t0, s.t1, step, keys));
   for (const e of s.ev.filter(e => e.sev === 2).slice(0, 3)) L.push(`\n# Scatola nera: 2 min prima e 1 dopo "${e.text}" (evento a 120 s)\n` + table(rows, e.t - 120, e.t + 60, 2, [...keys, ...['aGear', 'aBoostR', 'aBoost', 'aTurR', 'aTur', 'aRailR', 'aRail'].filter(k => s.st[k])]));
   return L.join('\n');
@@ -444,13 +527,13 @@ class FakeCar {
   }
 }
 // Punti [km o minuti, quota] per il grafico
-function profile(rows, max = 300) {
+function profile(rows, key = 'alt', max = 300) {
   let km = 0, ls = null; const p = [], useKm = rows.some(r => r[1] === 'spd'), t0 = rows.length ? rows[0][0] : 0;
   for (const [t, k, v] of rows) {
     if (k === 'spd') { if (ls && t - ls[0] < 10) km += (v + ls[1]) / 2 * (t - ls[0]) / 3600; ls = [t, v]; }
-    if (k === 'alt') p.push([useKm ? km : (t - t0) / 60, v]);
+    if (k === key) p.push([useKm ? km : (t - t0) / 60, v]);
   }
-  const n = Math.ceil(p.length / max) || 1; return { unit: useKm ? 'km' : 'min', p: p.filter((_, i) => i % n === 0 || i === p.length - 1) };
+  const n = Math.ceil(p.length / max) || 1; return { unit: useKm ? 'km' : 'min', p: key === 'alt' ? p.filter((_, i) => i % n === 0 || i === p.length - 1) : Array.from({ length: Math.ceil(p.length / n) }, (_, i) => p.slice(i * n, i * n + n).reduce((a, b) => Math.abs(b[1]) > Math.abs(a[1]) ? b : a)) }; // i picchi restano
 }
 // Dove sei lungo un itinerario [[lon, lat], …]: metri di scostamento e parte ancora da fare (0–1)
 function along(line, a, o) {
@@ -474,5 +557,5 @@ function track(rows, k, steps) {
   return out.filter(x => x.c.length > 1);
 }
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { along, track, Alt, Gforce, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
+G.Core = { along, track, Alt, Gforce, Turn, lean, expand, health, drive, gpx, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);
