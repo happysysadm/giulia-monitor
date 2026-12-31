@@ -66,6 +66,11 @@ const run = async (single) => {
     const [s] = await go(600); assert(got.aKm === 290 && got.n > 200 && ['18E4', '3807', '380B', '18A4'].every(d => s.alfa.includes(d)) && s.nak['3810'] === '7F2231', JSON.stringify(got) + s.alfa.length);
     const ok = car.send; car.send = async c => c.startsWith('22') ? 'NO DATA\r>' : ok(c); const [r, i] = await go(700); assert(r.mix && r.alfa.length === 30 && r.nak['3810'] === '7F2231' && /prima risposta: .*6218E4/.test(i.why.join()), i.why.join()); // ricollegamento: la risposta di prima non si perde
   }
+  { // veleggio: motore al minimo a 100 km/h; in 8ª, da fermo o per un attimo non conta
+    const M = new C.Monitor(), go = (n, v, r) => { for (let i = 0; i < n; i++, T += .5) { M.feed('rpm', r, T); M.feed('spd', v, T); } }; let T = 0; M.feed('dna', 2, 0);
+    go(20, 0, 820); go(20, 100, 1390); go(41, 100, 810); go(20, 100, 1390); go(3, 100, 810); go(20, 60, 830); go(20, 100, 1390); go(21, 90, 900); M.end();
+    assert.deepStrictEqual(M.sails.map(q => [q.t, q.s, +q.km.toFixed(2), q.dna]), [[20, 20, .56, 2], [72, 10, .25, 2]], JSON.stringify(M.sails)); assert(C.drive(M.summary()).some(q => q[0] === 'Veleggio, DNA ' + C.DNA[2] && /^2 volte, 30 s, 0,8 km$/.test(q[1])), JSON.stringify(C.drive(M.summary())));
+  }
   { // rigenerazione dalla centralina: la temperatura non decide più; promemoria ogni 5 minuti; senza avanzamento torna la soglia
     const M = new C.Monitor(); for (let t = 0; t < 1200; t += 5) { M.feed('spd', 60, t); M.feed('dpfIn', t < 100 ? 560 : 450, t); M.feed('aProg', t >= 200 && t < 900 ? (t - 200) / 7 + 1 : 0, t); M.feed('aKm', t < 890 ? 300 + t / 60 : (t - 890) / 60, t); }
     assert.deepStrictEqual(M.ev.map(e => [e.type, e.t]), [['regen', 205], ['regenOn', 505], ['regenOn', 805], ['regenEnd', 900]]); assert(Math.abs(M.regens[0].min - 11.6) < .1 && M.regens[0].t === 200);

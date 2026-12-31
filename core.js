@@ -367,7 +367,7 @@ class Session {
 
 // Regole. t in secondi. Stesso motore per l'auto e per i vecchi log.
 class Monitor {
-  constructor(onEvent) { this.onEvent = onEvent || (() => { }); this.st = {}; this.c = {}; this.v = {}; this.at = {}; this.ev = []; this.km = 0; this.regens = []; this.t0 = null; this.t1 = null; this.n = 0; this.engT = -1e9; this.sp = []; this.up = 0; this.meteo = []; this.pulls = []; this.brakes = []; this.turns = { r: 0, l: 0 }; this.zs = []; this.start = {}; }
+  constructor(onEvent) { this.onEvent = onEvent || (() => { }); this.st = {}; this.c = {}; this.v = {}; this.at = {}; this.ev = []; this.km = 0; this.regens = []; this.t0 = null; this.t1 = null; this.n = 0; this.engT = -1e9; this.sp = []; this.up = 0; this.meteo = []; this.pulls = []; this.brakes = []; this.turns = { r: 0, l: 0 }; this.zs = []; this.start = {}; this.sails = []; }
   event(t, type, sev, text, say) { const e = { t, type, sev, text, say }; this.ev.push(e); this.onEvent(e); return e; }
   hold(name, active, clear, t, secs) {
     const s = this.c[name] || (this.c[name] = { on: false });
@@ -393,7 +393,7 @@ class Monitor {
     if (k === 'rpm' && v > 500) this.engT = t;
     if (k === 'map') this.feed('boost', (v - (this.v.baro || 100)) / 100, t);
     if (k === 'spd') {
-      this.speed(v, t);
+      this.speed(v, t); this.sail(v, t);
       if (v >= 8 && t - this.at.rpm < .3) { const q = this.v.rpm / v, i = RATIO.findIndex(x => Math.abs(q / x - 1) < .05); if (i >= 0) this.feed('gear', i + 1, t); } // in cambiata o con il convertitore che slitta: nessun numero
     }
     if (k === 'alt') { if (this.zr === undefined || v < this.zr || !(this.v.spd > 0 && t - this.at.spd < 10)) this.zr = v; else if (v - this.zr >= 5) { this.up += v - this.zr; this.zr = v; } } // salita: solo gradini da 5 m, non il rumore
@@ -442,7 +442,7 @@ class Monitor {
     const m = d - q[0][0], p = (z - q[0][1]) / m * 100; if (m >= 200 && t - q[0][2] <= 60 && Math.abs(p) < 25) this.feed('slope', p, t);
   }
   busy(t) { return (t - this.at.gLon < 3 && Math.abs(this.v.gLon) > .15) || (this.z0 !== undefined && this.z1 !== undefined && t - this.z0 < 25); }
-  end() { if (this.t1 !== null) { this.pull(-1, this.t1); this.brake(0, this.t1); } } // chiude ciò che era ancora in corso a fine viaggio
+  end() { if (this.t1 !== null) { this.pull(-1, this.t1); this.brake(0, this.t1); this.sail(0, this.t1); } } // chiude ciò che era ancora in corso a fine viaggio
   // Accelerazione forte: almeno 30 km/h in più, a pieno carico per almeno 2 s o con almeno 0,3 g. Un cambio marcia non la spezza.
   pull(g, t) {
     const f = (x, d = 0) => x.toFixed(d).replace('.', ','), v = this.v, z = t - this.at.alt < 6 ? v.alt : undefined; let p = this.run; // quota vecchia: meglio nessuna pendenza
@@ -455,6 +455,13 @@ class Monitor {
     if (!p) { if (g < .08) return; const q = this.sp[0]; p = this.run = { t: q[0], v0: q[1], v1: q[1], t1: t, g: 0, hp: 0, rpm: 0, load: 0, full: 0, last: t, km: this.km, km1: this.km, z, z1: z }; }
     if (v.load >= 90 && t - this.at.load < 5) p.full += t - p.last; p.last = t; if (go) p.up = t; p.g = Math.max(p.g, g); for (const k of ['hp', 'rpm', 'load']) if (t - this.at[k] < 5) p[k] = Math.max(p[k], v[k]);
     if (go && v.spd > p.v1) { p.v1 = v.spd; p.t1 = t; p.km1 = this.km; p.z1 = z; }
+  }
+  // Veleggio: il motore gira più piano di quanto permetta anche la marcia più lunga, quindi il cambio lo ha staccato dalle ruote. Al minimo si riconosce solo sopra i 65 km/h circa.
+  sail(v, t) {
+    const r = t - this.at.rpm < 1.5 ? this.v.rpm : 0, on = r > 500 && r / v < RATIO[7] * .9; let p = this.glide;
+    if (p && (!on || t - p.last > 6)) { this.glide = null; if (p.last - p.t >= 2) this.sails.push({ t: p.t, s: p.last - p.t, km: p.km1 - p.km, from: p.v0, to: p.v1, dna: p.dna }); p = null; }
+    if (!on) return; if (!p) p = this.glide = { t, km: this.km, v0: v, dna: t - this.at.dna < 400 ? this.v.dna : null };
+    p.last = t; p.v1 = v; p.km1 = this.km;
   }
   brake(g, t) {
     const f = (x, d = 0) => x.toFixed(d).replace('.', ','); let p = this.stop;
@@ -504,10 +511,10 @@ class Monitor {
     this.last = c;
     return fresh;
   }
-  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: [...this.ev].sort((a, b) => a.t - b.t), regens: this.regens, pulls: this.pulls, brakes: this.brakes, turns: this.turns, start: this.start, dpf: this.dpf || null, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null, units: this.units || null, load: this.load || null }; }
+  summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: [...this.ev].sort((a, b) => a.t - b.t), regens: this.regens, pulls: this.pulls, brakes: this.brakes, turns: this.turns, sails: this.sails, start: this.start, dpf: this.dpf || null, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null, units: this.units || null, load: this.load || null }; }
 }
 
-const RULES = 1; // aumentare quando cambiano le regole di guida: i viaggi salvati si ricalcolano da soli
+const RULES = 2; // aumentare quando cambiano le regole di guida: i viaggi salvati si ricalcolano da soli
 // Rilegge le misure salvate: aggiunge i valori ricavati (turbo, CV, g, pendenza), che non occupano memoria, e rifà il riassunto con le regole di oggi.
 function expand(rows) {
   const out = []; class Tap extends Monitor { feed(k, v, t) { if (Number.isFinite(v)) out.push([t, k, v]); super.feed(k, v, t); } }
@@ -535,6 +542,9 @@ function drive(s) {
   if (x.gLon) o.push(['Accelerazione massima', f(Math.max(0, x.gLon.max), 2) + ' g'], ['Frenata massima', f(Math.max(0, -x.gLon.min), 2) + ' g']);
   if (a) o.push(['In curva, massimo', `${f(a, 2)} g, come una piega di ${f(lean(a))}°`]); if (a && s.turns) o.push(['Curve decise', `${s.turns.r} a destra, ${s.turns.l} a sinistra`]);
   if (x.slope) o.push(['Pendenza', `da ${f(x.slope.min, 1)} a ${f(x.slope.max, 1)}%`]); if (s.pulls) o.push(['Accelerazioni forti', '' + s.pulls.length], ['Frenate forti', '' + s.brakes.length]);
+  if (s.sails && x.spd && x.spd.max > 65) for (const d of s.sails.length ? [...new Set(s.sails.map(q => q.dna))] : [undefined]) { // uno per modalità DNA
+    const l = s.sails.filter(q => q.dna === d), n = k => l.reduce((a, q) => a + q[k], 0), w = n('s'); o.push(['Veleggio' + (d === undefined ? '' : d === null ? ', DNA non letto' : ', DNA ' + DNA[d]), l.length ? `${l.length} volt${l.length > 1 ? 'e' : 'a'}, ${w < 90 ? f(w) + ' s' : f(w / 60, 1) + ' min'}, ${f(n('km'), 1)} km` : 'mai, sopra i 65 km/h']);
+  }
   return o;
 }
 const num = (x, d) => x == null || !Number.isFinite(x) ? '' : (+x.toFixed(d === undefined ? (Math.abs(x) < 20 ? 2 : 0) : d)).toString();

@@ -88,7 +88,7 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?16"></script><script src="gauge.js?7"></script>
+<script src="core.js?17"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -97,7 +97,7 @@ const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].in
 
 const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '31/12 C'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '31/12 D'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = first => !T && !unsaved && !imp && !CP.on && !D && Date.now() - pick > 120000 && (first || !document.body.classList.contains('maps'));
 const fresher = async first => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm(first) && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -117,7 +117,7 @@ const wipe = (t, id) => { t.objectStore('chunks').index('trip').openCursor(id).o
 const drop = id => tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').delete(id); wipe(t, id); });
 // Dopo 30 giorni i dati secondo per secondo si cancellano (circa 3 MB per ora di guida); resta il riassunto, pochi KB
 const redo = (x, raw) => { // la guida si ricalcola con le regole di oggi, finché ci sono i dati
-  const X = C.expand(raw), q = X.sum, g = e => /^(pull|brake|z100)$/.test(e.type); if (raw.length && x.rules !== C.RULES) { x.rules = C.RULES; Object.assign(x.sum, { pulls: q.pulls, brakes: q.brakes, turns: q.turns, start: q.start, st: q.st, ev: [...x.sum.ev.filter(e => !g(e)), ...q.ev.filter(g)].sort((a, b) => a.t - b.t) }); }
+  const X = C.expand(raw), q = X.sum, g = e => /^(pull|brake|z100)$/.test(e.type); if (raw.length && x.rules !== C.RULES) { x.rules = C.RULES; Object.assign(x.sum, { pulls: q.pulls, brakes: q.brakes, turns: q.turns, sails: q.sails, start: q.start, st: q.st, ev: [...x.sum.ev.filter(e => !g(e)), ...q.ev.filter(g)].sort((a, b) => a.t - b.t) }); }
   return X.rows;
 };
 const prune = async () => {
