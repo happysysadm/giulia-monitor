@@ -89,7 +89,7 @@ const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP1
 const allowed = c => READ_ONLY.test(c) || (/^22[0-9A-F]{4}1?$/.test(c) && c.slice(2, 6) in ALFA); // la cifra in coda è il numero di risposte da attendere
 
 // Altre centraline raggiungibili dai piedini 6 e 14: indirizzi letti nel codice di BACCAble e serverkuznetsov-afk/alfa-giulia-can-ids. ABS, airbag, clima e parcheggio sono su altri piedini.
-const UNITS = { 40: 'Carrozzeria', 18: 'Cambio', 60: 'Quadro strumenti', '2A': 'Radar', '1F': 'Leva del cambio', '01': 'AdBlue' };
+const UNITS = { 40: 'Carrozzeria', 18: 'Cambio', 60: 'Quadro strumenti', '2A': 'Radar', '1F': 'Leva del cambio' };
 const NAMES = { B1048: 'relè del lunotto termico', U1710: 'clima che non risponde', U1724: 'sensori di parcheggio che non rispondono', U1726: 'airbag che non risponde', U1706: 'freni che non rispondono', U1757: 'radar che non risponde' }; // dalla Fiat 500X: da confermare sulla Giulia
 const KIND = { 11: 'corto a massa', 12: 'corto al positivo', 13: 'circuito aperto', 15: 'corto al positivo o circuito aperto', 64: 'segnale non plausibile', 86: 'segnale non valido', 87: 'messaggio mancante' };
 const unitText = x => x.ok ? x.l.map(([c, s]) => { const n = NAMES[c.slice(0, 5)], k = KIND[c.slice(6)]; return `${c}${n ? `, ${n} (nome dalla Fiat 500X, da confermare)` : ''}${k ? ', ' + k : ''}: ${s & 1 ? 'presente ora' : s & 8 ? 'confermato, non presente ora' : 'in attesa'}`; }) : [`non risponde${x.raw ? ` (${x.raw})` : ''}`];
@@ -203,7 +203,7 @@ const lean = g => Math.atan(Math.abs(g)) * 180 / Math.PI; // piega che avrebbe u
 
 // Sessione: io.send(cmd) -> testo fino a '>'. Ogni comando passa da allowed().
 class Session {
-  constructor(io, on) { this.io = io; this.on = on; this.sup = new Set(); this.alfa = []; this.batch = 6; this.fail = 0; this.miss = {}; this.bad = {}; this.nak = {}; this.n = 0; this.stop = false; this.rest = 0; this.again = 10; this.alive = 0; this.fr = {}; this.tm = { off: true, miss: 0, n: 0, plain: [0, 0], hint: [0, 0] }; this.tail = ''; this.now = () => Date.now(); }
+  constructor(io, on) { this.io = io; this.on = on; this.sup = new Set(); this.alfa = []; this.batch = 6; this.fail = 0; this.miss = {}; this.bad = {}; this.nak = io.nak = io.nak || {}; this.n = 0; this.hush = 0; this.next = 0; this.stop = false; this.rest = 0; this.again = 10; this.alive = 0; this.fr = {}; this.tm = { off: true, miss: 0, n: 0, plain: [0, 0], hint: [0, 0] }; this.tail = ''; this.now = () => Date.now(); }
   async cmd(c) { if (!allowed(c)) throw new Error('Comando bloccato, non è di sola lettura: ' + c); const x = await this.io.send(c); if (!c.startsWith('AT') && parse(x).length) this.ta = this.now(); return x; } // qualunque risposta dell'auto vale come segno di vita
   async init() {
     for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP0']) await this.cmd(c);
@@ -222,16 +222,17 @@ class Session {
     this.mix = null; this.tm.off = this.tm.gen = !only; // senza filtro possono rispondere più centraline: niente numero di risposte
     if (only && !this.phys && (this.io.no || 0) < 2) {
       // Quest'auto risponde: il 28/12/26 Car Scanner ha letto carica batteria, iniezione e clima, che non sono standard. Un proprietario di Giulia 2.2 (danardi78) segnala che la centralina motore risponde lentamente: prima si prova con l'attesa fissa di un secondo, che l'adattatore non può accorciare. La cifra in coda gli fa restituire subito la risposta.
-      const G = b11 ? 'ATSH7DF' : 'ATSHDB33F1', A = b11 ? ['ATSH7E0'] : ['ATSH18DA10F1', 'ATSHDA10F1'], W = ['ATAT0', 'ATSTFF'], U = ['ATST32', 'ATAT1'], said = [];
+      const G = b11 ? 'ATSH7DF' : 'ATSHDB33F1', A = b11 ? ['ATSH7E0'] : ['ATSHDA10F1', 'ATSH18DA10F1'], W = ['ATAT0', 'ATSTFF'], U = ['ATST32', 'ATAT1'], said = [];
       const forms = [...A.flatMap(h => [[[...W, h], [...U, G], '1'], [[...W, h], [...U, G], '']]), [['ATAR', ...W, A[A.length - 1]], [...U, G, b11 ? 'ATCRA7E8' : 'ATCRA18DAF110'], ''], ...A.map(h => [[h], [G], ''])]; // la penultima toglie anche il filtro in ricezione
       for (const [on, off, tail] of this.io.alfa ? [this.io.alfa] : forms) {
         let x = ''; for (const a of on) { x = await this.cmd(a); if (!/OK/.test(x)) break; }
-        if (/OK/.test(x)) for (const d of ['18E4', '3807']) { x = await this.cmd('22' + d + tail); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = [on, off]; this.tail = tail; break; } }
+        if (/OK/.test(x)) for (const d of on === forms[0][0] || this.io.alfa ? ['18E4', '3807', '18E4', '3807'] : ['18E4', '3807']) { x = await this.cmd('22' + d + tail); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = [on, off]; this.tail = tail; this.io.hit = `${on.join(' ')}${tail && ' +1'} ha risposto ${x.replace(/[\s>]+/g, ' ').trim().slice(0, 24)} a 22${d}`; break; } }
         for (const a of off) await this.cmd(a);
         said.push(on.join(' ') + (tail && ' +1') + ' ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 24)); if (this.mix) break;
       }
-      if (this.mix) this.io.alfa = [...this.mix, this.tail]; else { this.io.alfa = null; this.io.no = (this.io.no || 0) + 1; } // ai ricollegamenti dello stesso viaggio si usa la forma che ha funzionato; dopo due giri a vuoto si rinuncia
-      this.why.push('Alfa diretto: ' + said.join(', '));
+      if (!this.mix && this.io.alfa) { const [on, off, tail] = this.io.alfa; this.mix = [on, off]; this.tail = tail; } // aveva già risposto: si continua a provare durante il viaggio
+      if (this.mix) this.io.alfa = [...this.mix, this.tail]; else this.io.no = (this.io.no || 0) + 1; // ai ricollegamenti dello stesso viaggio si usa la forma che ha funzionato; dopo due giri a vuoto si rinuncia
+      this.why.push('Alfa diretto: ' + said.join(', ')); if (this.io.hit) this.why.push('prima risposta: ' + this.io.hit);
     }
     if (!only) { await this.cmd('ATD'); for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.cmd(c); }
     for (let base = 0; base < 0xC0; base += 32) {
@@ -286,8 +287,12 @@ class Session {
   }
   async alfaRead(...ds) {
     const raw = {}; for (const a of this.mix ? this.mix[0] : []) await this.cmd(a);
-    for (const d of ds) { let x = await this.cmd('22' + d + this.tail); if (this.tail && /7F2278/.test(x) && !x.includes('62' + d)) { this.tail = ''; x = await this.cmd('22' + d); } raw[d] = x; } // "aspetta": la risposta vera arriva dopo, non va contata
+    for (const d of ds) { let x = await this.cmd('22' + d + this.tail); for (let i = 0; i < 2 && d === ds[0] && !parse(x).length; i++) x = await this.cmd('22' + d + this.tail); // dopo il cambio di indirizzo le prime richieste possono andare perse
+      if (this.tail && /7F2278/.test(x) && !x.includes('62' + d)) { this.tail = ''; x = await this.cmd('22' + d); } raw[d] = x; if (d === ds[0] && !parse(x).length) break; } // "aspetta": la risposta vera arriva dopo, non va contata
     for (const a of this.mix ? this.mix[1] : []) await this.cmd(a);
+    if (this.mix) await this.wake();
+    if (!ds.some(d => parse(raw[d] || '').length)) { this.nak[ds[0]] = this.nak[ds[0]] || (raw[ds[0]] || '').replace(/[\s>]+/g, ' ').trim().slice(0, 24); this.next = this.n + (this.hush = Math.min(512, this.hush * 2 || 16)); return; } // tace tutta la centralina: nessun valore si scarta, si riprova più tardi
+    this.hush = 0;
     for (const d of ds) {
       const m = parse(raw[d]).find(x => x.startsWith('62' + d)), A = ALFA[d]; let v = null;
       if (m) { try { v = A[3](bytes(m).slice(3)); } catch (e) { } }
@@ -344,9 +349,10 @@ class Session {
         else await this.read([al.length && (this.n % 2 || !re.length) ? al[ai++ % al.length] : re[ri++ % re.length]]); // una alla volta il giro è lungo: metà dei turni ai valori con allarme
       }
       const busy = !!(this.on.busy && this.on.busy()); // durante un'accelerazione o una frenata conta la velocità: il resto aspetta
-      if (this.alfa.length && !busy && this.n % 4 === 0) {
-        const q = QUICK.filter(d => this.alfa.includes(d)), s = this.alfa.filter(d => !QUICK.includes(d)), slow = s.length && (this.n % 16 === 0 || !q.length);
-        await this.alfaRead(...new Set([0, 1].map(() => slow ? s[as++ % s.length] : q[aq++ % q.length])));
+      const many = this.mix && this.tail ? 6 : 2; // se ogni volta si cambia indirizzo, conviene chiederne di più di seguito
+      if (this.alfa.length && !busy && this.n >= this.next && this.n % (many * 2) === 0) {
+        const q = QUICK.filter(d => this.alfa.includes(d)), s = this.alfa.filter(d => !QUICK.includes(d)), slow = s.length && (this.n % (many * 8) === 0 || !q.length);
+        await this.alfaRead(...new Set(Array.from({ length: many }, () => slow ? s[as++ % s.length] : q[aq++ % q.length])));
       }
       if (now() - tSlow > 30000) { tSlow = now(); await this.read(this.slow); }
       if (!busy && now() - tCodes > 15000) { tCodes = now(); await this.codes(); }
@@ -584,7 +590,7 @@ function report(trip, rows, others) {
     const by = {}; for (const d in s.alfa.nak) (by[s.alfa.nak[d] || 'vuota'] = by[s.alfa.nak[d] || 'vuota'] || []).push(d);
     L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : s.alfa.mix ? 'accettato solo per i valori Alfa' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + (s.alfa.tm && s.alfa.tm.hint[1] ? `\nRichieste con numero di risposte: ${num(s.alfa.tm.hint[0] / s.alfa.tm.hint[1], 0)} ms, normali ${num(s.alfa.tm.plain[0] / s.alfa.tm.plain[1], 0)} ms${s.alfa.tm.off ? '; disattivate dopo due vuoti' : ''}` : '') + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
   }
-  if (s.units) L.push(`\n# Altre centraline (servizio 19), lette il ${when(s.units.t)}\n` + s.units.l.map(x => `${UNITS[x.u]}: ${x.ok && !x.l.length ? 'nessun codice' : unitText(x).join('; ')}`).join('\n') + '\nNessun codice non vuol dire che un componente funzioni: un fusibile o un filamento interrotto può non essere segnalato.');
+  if (s.units) L.push(`\n# Altre centraline (servizio 19), lette il ${when(s.units.t)}\n` + s.units.l.filter(x => UNITS[x.u]).map(x => `${UNITS[x.u]}: ${x.ok && !x.l.length ? 'nessun codice' : unitText(x).join('; ')}`).join('\n') + '\nNessun codice non vuol dire che un componente funzioni: un fusibile o un filamento interrotto può non essere segnalato.');
   if (s.load) L.push('\n# Prova elettrica da fermo\n' + loadText(s.load));
   if (s.meteo && s.meteo.length) L.push('\n# Meteo (Open-Meteo, zona)\n' + s.meteo.map(x => `+${num((x.t - s.t0) / 60, 0)} min: ${x.text}`).join('\n'));
   if (s.st.alt) L.push(`\n# Quota GPS\nDa ${num(s.st.alt.min, 0)} a ${num(s.st.alt.max, 0)} m s.l.m., salita totale circa ${num(s.up, 0)} m`);

@@ -88,7 +88,7 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?15"></script><script src="gauge.js?7"></script>
+<script src="core.js?16"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -97,7 +97,7 @@ const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].in
 
 const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '31/12 B'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '31/12 C'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = first => !T && !unsaved && !imp && !CP.on && !D && Date.now() - pick > 120000 && (first || !document.body.classList.contains('maps'));
 const fresher = async first => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm(first) && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -131,7 +131,7 @@ addEventListener('load', () => prune().catch(() => { }));
 /* Bluetooth */
 const U = n => '0000' + n + '-0000-1000-8000-00805f9b34fb', SERV = ['e7810a71-73ae-499d-8c15-faa9aef0c3f2', U('18f0'), U('fff0'), U('ffe0'), U('ae30')];
 class Ble {
-  constructor(dev) { this.dev = dev; }
+  constructor(dev) { this.dev = dev; if (dev.addEventListener) dev.addEventListener('gattserverdisconnected', () => { if (this.done) this.ko('Bluetooth chiuso da iOS o dal Vgate'); }); }
   async open() {
     const g = await this.dev.gatt.connect(); let rx, tx;
     for (const id of SERV) {
@@ -143,12 +143,12 @@ class Ble {
     if (!rx || !tx) throw new Error('Questo dispositivo non sembra un adattatore OBD');
     this.tx = tx; this.buf = ''; const td = new TextDecoder();
     this.rx && this.rx.removeEventListener('characteristicvaluechanged', this.h);
-    this.h = e => { this.buf += td.decode(e.target.value); if (this.buf.includes('>') && this.done) { const d = this.done, b = this.buf; this.done = null; this.buf = ''; d(b); } };
+    this.heard = Date.now(); this.h = e => { this.heard = Date.now(); this.buf += td.decode(e.target.value); if (this.buf.includes('>') && this.done) { const d = this.done, b = this.buf; this.done = null; this.buf = ''; d(b); } };
     this.rx = rx; rx.addEventListener('characteristicvaluechanged', this.h); await rx.startNotifications();
   }
   async send(cmd) { if (!C.allowed(cmd)) throw new Error('Comando bloccato: ' + cmd); this.buf = ''; return this.ask(cmd, cmd + '\r', 8000); }
   async ask(cmd, text, ms) { // scrive e aspetta il segno ">"
-    const data = new TextEncoder().encode(text); let to; const p = new Promise((ok, no) => { const ko = this.ko = () => { clearTimeout(to); this.done = null; no(new Error("L'adattatore non risponde a " + cmd)); }; to = setTimeout(ko, ms); this.done = b => { clearTimeout(to); ok(b); }; });
+    const data = new TextEncoder().encode(text); let to; const p = new Promise((ok, no) => { const ko = this.ko = x => { clearTimeout(to); this.done = null; no(new Error(x || "L'adattatore non risponde a " + cmd)); }; to = setTimeout(() => ko(), ms); this.cur = cmd; this.done = b => { clearTimeout(to); ok(b); }; });
     p.catch(() => { });
     try { await Promise.race([this.write(data), p]); } catch (e) { clearTimeout(to); this.done = null; throw e; } // altrimenti il timer annullerebbe un comando successivo
     return p;
@@ -197,6 +197,7 @@ function sensors(me) {
       const { latitude: a, longitude: o, accuracy: ac } = p.coords, dist = pp ? Math.hypot(a - pp.a, (o - pp.o) * Math.cos(a * Math.PI / 180)) * 111320 : 1e9; // percorso: solo nell'archivio del telefono, mai nel rapporto né nel CSV
       if (go && ac <= 50 && (dist > 15 && t - (pp ? pp.t : 0) >= 2 || t - (pp ? pp.t : 0) >= 30)) { pp = { a, o, t }; me.pend.push([Math.round(t * 100) / 100, 'pos', +a.toFixed(5), +o.toFixed(5)]); }
       if (t > tm) { tm = t + 120; weather(...coarse(p)).then(x => { tm = me.now() + 900; me.met = x; me.m.meteo.push({ t: me.now(), text: x }); }, () => { if (!me.met) me.met = 'Non disponibile: riprovo fra 2 minuti'; }); }
+      if (me.io.done && Date.now() - me.io.heard > 10000) me.io.ko(); // se iOS ferma i timer, il GPS se ne accorge lo stesso
     }, e => { if (e.code === 1) me.zerr = 'GPS non permesso'; else if (!me.line.length) me.zerr = 'cerco il GPS'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
     off.push(() => navigator.geolocation.clearWatch(w));
   } else me.zerr = 'GPS non disponibile qui';
@@ -350,7 +351,7 @@ async function begin(src, io) {
       me.s = new C.Session(io, {
         info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, mix: i.mix, proto: i.proto, why: i.why, nak: i.nak, tm: i.tm }; }, value: me.rec, busy: () => m.busy(me.now()), still: () => m.still(me.now()), note: x => { if (me.nota !== x) m.event(me.now(), 'note', 0, me.nota = x); },
         codes: async c => { const f = m.codes(c, me.known, me.now()); const l = c.full ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [...me.known, ...f]; if (l.join() !== me.known.join()) { me.known = l; if (src !== 'demo') localStorage.setItem('known', JSON.stringify(l)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
-        cycle: () => { fails = 0; me.live = true; me.carAt = Date.now(); if (me.stop) me.s.stop = true; }
+        cycle: () => { if (me.lost) { me.lost.text += `; dati ripresi dopo ${Math.round((Date.now() - me.carAt) / 1000)} s`; me.lost = null; } fails = 0; me.live = true; me.carAt = Date.now(); if (me.stop) me.s.stop = true; }
       });
       await me.s.init(); if (me.stop) break;
       if (src === 'auto' && Date.now() - me.carAt > 18e5) { await finish(true); return begin(src, io); } // oltre mezz'ora senza auto: è un altro viaggio
@@ -358,8 +359,9 @@ async function begin(src, io) {
     } catch (e) {
       if (me.stop) break;
       const bg = document.hidden || Date.now() - (me.back || 0) < 12000; // colpa del cambio di app, non dell'adattatore
-      if (me.live) { if (!bg) say('Collegamento perso.'); m.event(me.now(), 'link', 0, bg ? "Lettura interrotta: sull'iPhone c'era un'altra app davanti" : 'Collegamento perso: ' + e.message); }
-      me.live = me.job = false; me.err = bg ? "C'era un'altra app davanti." : e.message; fails = bg ? 0 : fails + 1; $('#link').textContent = 'Riprovo…';
+      const why = e && e.message || 'iOS non dice il motivo' + (e ? ` (${e.name || e})` : ''), mute = io.heard ? `; Vgate muto da ${Math.round((Date.now() - io.heard) / 1000)} s, ultimo comando ${io.cur}` : '';
+      if (me.live) { if (!bg) say('Collegamento perso.'); me.lost = m.event(me.now(), 'link', 0, (bg ? "Lettura interrotta: sull'iPhone c'era un'altra app davanti" : 'Collegamento perso: ' + why) + mute); }
+      me.live = me.job = false; me.err = bg ? "C'era un'altra app davanti." : why; fails = bg ? 0 : fails + 1; $('#link').textContent = 'Riprovo…';
       if (io.close) io.close(); await new Promise(r => { me.go = r; setTimeout(r, Math.min(15000, document.hidden ? 5000 : 300 + 2000 * fails)); });
     }
   }
@@ -492,7 +494,7 @@ async function drawErr() {
   if (!s) { box.innerHTML = '<h2>Codici</h2><p>Nessuna lettura ancora. I codici compaiono al primo collegamento.</p>'; return; }
   const c = s.codes, all = c ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [], f = s.freeze, jm = i => T && T.jk === i ? `<p id="jm" role="status">${esc(T.jm || '')}</p>` : '';
   box.innerHTML = `<h2>Codici</h2>${src === 'demo' ? '<p>Dati simulati, non della tua auto.</p>' : ''}${all.length ? all.map(x => `<div class="code">${esc(x)}</div><p>${x === 'P061A' ? 'Controllo interno della coppia motore. ' : ''}${c.stored.includes(x) ? 'Confermato' : c.pending.includes(x) ? 'In attesa' : 'Permanente'}, ${esc(C.seen(x, [...real.map(o => o.sum), s]))}</p>`).join('') : `<p>${c ? 'Nessun codice nella centralina motore.' : 'Codici non letti.'}</p>`}${c && c.mil !== undefined ? `<p>Spia motore: ${c.mil ? 'accesa' : 'spenta'}</p>` : ''}${c && c.ready ? `<h2>Autodiagnosi</h2><p>Completate: ${esc(c.ready.ok.join(', ') || 'nessuna')}.<br>Non completate: ${esc(c.ready.no.join(', ') || 'nessuna')}.</p>` : ''}
-  ${f ? `<h2>Istante del guasto (${esc(f.dtc)})</h2><p>${esc(C.faultAt(f, [...real.map(o => o.sum), s]))}</p><dl>${Object.keys(f).filter(k => C.META[k]).map(k => `<dt>${esc(C.META[k][0])}</dt><dd>${it(f[k], dec(k))} ${esc(C.META[k][1])}</dd>`).join('')}</dl>` : ''}<h2>Altre centraline</h2>${s.units ? `<dl>${s.units.l.map(x => `<dt>${esc(C.UNITS[x.u])}</dt><dd>${x.ok && !x.l.length ? 'nessun codice' : C.unitText(x).map(esc).join('<br>')}</dd>`).join('')}</dl>` : ''}<p>Carrozzeria, cambio, quadro, radar. Lettura a richiesta, da ferma. Un fusibile o un filamento interrotto può non lasciare codici.</p>${T ? '<div class="row"><button id="un">Leggi le altre centraline</button></div>' : ''}${jm(0)}
+  ${f ? `<h2>Istante del guasto (${esc(f.dtc)})</h2><p>${esc(C.faultAt(f, [...real.map(o => o.sum), s]))}</p><dl>${Object.keys(f).filter(k => C.META[k]).map(k => `<dt>${esc(C.META[k][0])}</dt><dd>${it(f[k], dec(k))} ${esc(C.META[k][1])}</dd>`).join('')}</dl>` : ''}<h2>Altre centraline</h2>${s.units ? `<dl>${s.units.l.filter(x => C.UNITS[x.u]).map(x => `<dt>${esc(C.UNITS[x.u])}</dt><dd>${x.ok && !x.l.length ? 'nessun codice' : C.unitText(x).map(esc).join('<br>')}</dd>`).join('')}</dl>` : ''}<p>Carrozzeria, cambio, quadro, radar. Lettura a richiesta, da ferma. Un fusibile o un filamento interrotto può non lasciare codici.</p>${T ? '<div class="row"><button id="un">Leggi le altre centraline</button></div>' : ''}${jm(0)}
   <h2>Lunotto termico</h2>${s.load ? `<p>${esc(C.loadText(s.load))}</p>` : ''}<p>Prova di 2 minuti, da ferma e a motore acceso: guardo se la corrente cambia quando lo accendi. Fai prima la ventola al massimo, che serve da confronto.</p>${T ? '<div class="row"><button id="ven">Prova la ventola</button><button id="lun">Prova il lunotto</button></div>' : ''}${jm(1)}<h2>Eventi</h2>${evList(s.ev)}`;
   if (!T) return; $('#un').onclick = () => job(0, 'Leggo le altre centraline: circa 15 secondi.', async (S, m, t) => { const l = await S.units(); if (!l.length) return 'Con questo collegamento non posso raggiungere le altre centraline.'; m.units = { t: t(), l }; return l.some(x => x.ok) ? 'Fatto.' : 'Nessuna altra centralina ha risposto.'; });
   for (const [id, k, on, off] of [['ven', 'ventola', 'Ventola al massimo', 'Ventola spenta'], ['lun', 'lunotto', 'Accendi il lunotto', 'Lunotto spento']]) $('#' + id).onclick = () => job(1, 'Preparo la prova.', async (S, m) => { const x = await S.load(i => tell((i % 2 ? on : off) + '.', i + 1)); m.load = { ...m.load, [k]: x }; return 'Prova finita.'; });
