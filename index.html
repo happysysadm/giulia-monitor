@@ -54,7 +54,7 @@ body.maps #state:has(~#start:not([hidden])) span{display:none}#s-cool::after,#s-
 @media(orientation:landscape) and (max-height:500px){nav button{min-height:38px}nav button::after{bottom:4px}#mapr,#wz:not([hidden])~#gom{display:none}}
 @media(orientation:portrait){#eta{display:flex;align-items:baseline;gap:10px;padding:4px 12px 5px;white-space:nowrap}#eta b{font-size:18px}.map{left:0;width:100%;height:var(--h)}#mg{top:env(safe-area-inset-top)}#mw{top:calc(env(safe-area-inset-top) + var(--h))}body.maps.one{--h:calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 50px - min(50vw,38dvh))/2);padding:calc(env(safe-area-inset-top) + 2*var(--h)) 0 env(safe-area-inset-bottom)}}
 @media(max-width:420px){nav button{font-size:12px;letter-spacing:.03em}}
-#p-trip select{flex:1;min-width:0;min-height:46px;font:16px var(--din);color:#f2f3f5;background:#26282b;border:0;border-radius:12px;padding:0 12px}.big{white-space:nowrap}#trk{height:340px;border-radius:14px;overflow:hidden;font:12px/1.4 var(--din)}#trk[hidden]{display:none}.sw{display:inline-block;width:14px;height:6px;border-radius:3px;margin:0 5px 2px 8px}#car p{flex-basis:100%;margin:0;font-size:14px}#car p:empty{display:none}#car input{flex:1 1 90px}
+h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;-webkit-appearance:none;min-height:46px;font:16px var(--din);color:#f2f3f5;background:#26282b;border:0;border-radius:12px;padding:0 12px}.big{white-space:nowrap}#trk{height:340px;border-radius:14px;overflow:hidden;font:12px/1.4 var(--din)}#trk[hidden]{display:none}.sw{display:inline-block;width:14px;height:6px;border-radius:3px;margin:0 5px 2px 8px}#car p{flex-basis:100%;margin:0;font-size:14px}#car p:empty{display:none}#car input{flex:1 1 90px}
 </style></head><body class="one">
 <h1>Giulia Monitor</h1>
 <div class="map" id="mg" hidden></div><div class="map" id="mw" hidden><div id="mm"></div><div id="eta" hidden><b></b><span></span></div></div>
@@ -82,34 +82,51 @@ body.maps #state:has(~#start:not([hidden])) span{display:none}#s-cool::after,#s-
   <h2>CarPlay</h2>
   <form class="row" id="car"><input id="radio" type="search" placeholder="Radio" aria-label="Radio da ascoltare"><button id="cp" aria-pressed="false">Mostra su CarPlay</button><p id="cpm" role="status"></p></form>
   <h2>Come si usa</h2>
-  <ol><li>Inserisci il Vgate nella presa OBD e accendi il quadro.</li><li>Apri questa pagina in Bluefy: Safari non può usare il Bluetooth.</li><li>In Auto tocca Collega la Giulia e scegli il Vgate.</li><li>Lascia Bluefy davanti: se passi a un'altra app la lettura si ferma, e riprende da sola quando torni. Waze e Google Maps aprili dallo schermo dell'auto, non dall'iPhone.</li></ol>
+  <ol><li>Inserisci il Vgate nella presa OBD e accendi il quadro.</li><li>Apri questa pagina in Bluefy: Safari non può usare il Bluetooth.</li><li>In Auto tocca Collega la Giulia e scegli il Vgate.</li><li>Con le mappe aperte la tua posizione va a Google Maps, OpenFreeMap e OSRM. Il meteo riceve solo la zona, circa 1 km.</li><li>Lascia Bluefy davanti: se passi a un'altra app la lettura si ferma, e riprende da sola quando torni. Waze e Google Maps aprili dallo schermo dell'auto, non dall'iPhone.</li></ol>
   <h2>Questo telefono</h2>
   <div class="row"><button id="test">Controlla se è tutto a posto</button></div><ul id="check" hidden></ul><p id="ver"></p>
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?13"></script><script src="gauge.js?7"></script>
+<script src="core.js?14"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
 const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
 const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin', 'slope'].includes(k) ? 1 : ['gLon', 'gTot', 'gLat'].includes(k) ? 2 : 0;
 
-const VER = '30/12 E'; $('#ver').textContent = 'Versione ' + VER;
-const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && !T && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
-addEventListener('load', () => fresher().catch(() => { })); document.addEventListener('visibilitychange', () => { if (!document.hidden && !T) fresher().catch(() => { }); });
+const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : it(v, dec(k)); // la manopola è una lettera, non un numero
+
+const VER = '31/12 A'; $('#ver').textContent = 'Versione ' + VER;
+// si aggiorna solo quando non interrompe niente
+let pick = 0, unsaved = null, imp = false; const calm = first => !T && !unsaved && !imp && !CP.on && !D && Date.now() - pick > 120000 && (first || !document.body.classList.contains('maps'));
+const fresher = async first => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm(first) && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
+addEventListener('load', () => fresher(true).catch(() => { })); document.addEventListener('visibilitychange', () => { if (!document.hidden && !T) fresher().catch(() => { }); });
 
 /* archivio sul telefono */
-const dbp = new Promise((ok, no) => { const r = indexedDB.open('giulia', 1); r.onupgradeneeded = () => { r.result.createObjectStore('trips', { keyPath: 'id' }); r.result.createObjectStore('chunks', { autoIncrement: true }).createIndex('trip', 'trip'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const tx = async (stores, mode, f) => { const db = await dbp; return new Promise((ok, no) => { const t = db.transaction(stores, mode), r = f(t); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); };
-const trips = async () => (await tx(['trips'], 'readonly', t => t.objectStore('trips').getAll())).sort((a, b) => b.id - a.id);
+let dbp = null; // iOS può chiudere l'archivio mentre Bluefy è in secondo piano: si riapre e si riprova una volta
+const db = () => dbp = dbp || new Promise((ok, no) => { const r = indexedDB.open('giulia', 1); r.onupgradeneeded = () => { r.result.createObjectStore('trips', { keyPath: 'id' }); r.result.createObjectStore('chunks', { autoIncrement: true }).createIndex('trip', 'trip'); }; r.onsuccess = () => { r.result.onclose = () => dbp = null; ok(r.result); }; r.onerror = () => no(r.error); });
+const tx = async (stores, mode, f, again = true) => {
+  try { const d = await db(); return await new Promise((ok, no) => { const t = d.transaction(stores, mode); let r; try { r = f(t); } catch (e) { t.abort(); throw e; } t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error || new Error('scrittura annullata')); }); }
+  catch (e) { if (!again || e.name === 'QuotaExceededError') throw e; dbp = null; return tx(stores, mode, f, false); }
+};
+const trips = async () => (await tx(['trips'], 'readonly', t => t.objectStore('trips').getAll())).filter(x => x.id > 0 && x.sum && x.sum.st).sort((a, b) => b.id - a.id); // un record incompleto non deve bloccare gli altri
 const rowsOf = async id => (await tx(['chunks'], 'readonly', t => t.objectStore('chunks').index('trip').getAll(id))).flatMap(c => c.rows).sort((a, b) => a[0] - b[0]);
 const save = (trip, rows) => tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').put(trip); if (rows.length) t.objectStore('chunks').add({ trip: trip.id, rows }); });
 const wipe = (t, id) => { t.objectStore('chunks').index('trip').openCursor(id).onsuccess = e => { const c = e.target.result; if (c) { c.delete(); c.continue(); } }; };
 const drop = id => tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').delete(id); wipe(t, id); });
 // Dopo 30 giorni i dati secondo per secondo si cancellano (circa 3 MB per ora di guida); resta il riassunto, pochi KB
-const prune = async () => { for (const x of await trips()) if (!x.lean && x.id < Date.now() - 30 * 864e5) await tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').put({ ...x, lean: true }); wipe(t, x.id); }); };
-prune().catch(() => { });
+const redo = (x, raw) => { // la guida si ricalcola con le regole di oggi, finché ci sono i dati
+  const X = C.expand(raw), q = X.sum, g = e => /^(pull|brake|z100)$/.test(e.type); if (raw.length && x.rules !== C.RULES) { x.rules = C.RULES; Object.assign(x.sum, { pulls: q.pulls, brakes: q.brakes, turns: q.turns, start: q.start, st: q.st, ev: [...x.sum.ev.filter(e => !g(e)), ...q.ev.filter(g)].sort((a, b) => a.t - b.t) }); }
+  return X.rows;
+};
+const prune = async () => {
+  for (const x of await trips()) {
+    const old = x.id < Date.now() - 30 * 864e5; if (x.lean || (!old && x.rules === C.RULES) || (T && T.id === x.id)) continue; redo(x, await rowsOf(x.id)); if (old) x.lean = true;
+    await tx(['trips', 'chunks'], 'readwrite', t => { t.objectStore('trips').put(x); if (old) wipe(t, x.id); });
+  }
+};
+addEventListener('load', () => prune().catch(() => { }));
 
 /* Bluetooth */
 const U = n => '0000' + n + '-0000-1000-8000-00805f9b34fb', SERV = ['e7810a71-73ae-499d-8c15-faa9aef0c3f2', U('18f0'), U('fff0'), U('ffe0'), U('ae30')];
@@ -129,27 +146,30 @@ class Ble {
     this.h = e => { this.buf += td.decode(e.target.value); if (this.buf.includes('>') && this.done) { const d = this.done, b = this.buf; this.done = null; this.buf = ''; d(b); } };
     this.rx = rx; rx.addEventListener('characteristicvaluechanged', this.h); await rx.startNotifications();
   }
-  async send(cmd) {
-    if (!C.allowed(cmd)) throw new Error('Comando bloccato: ' + cmd);
-    this.buf = ''; const data = new TextEncoder().encode(cmd + '\r');
-    let to; const p = new Promise((ok, no) => { const ko = this.ko = () => { clearTimeout(to); this.done = null; no(new Error("L'adattatore non risponde a " + cmd)); }; to = setTimeout(ko, 8000); this.done = b => { clearTimeout(to); ok(b); }; });
+  async send(cmd) { if (!C.allowed(cmd)) throw new Error('Comando bloccato: ' + cmd); this.buf = ''; return this.ask(cmd, cmd + '\r', 8000); }
+  async ask(cmd, text, ms) { // scrive e aspetta il segno ">"
+    const data = new TextEncoder().encode(text); let to; const p = new Promise((ok, no) => { const ko = this.ko = () => { clearTimeout(to); this.done = null; no(new Error("L'adattatore non risponde a " + cmd)); }; to = setTimeout(ko, ms); this.done = b => { clearTimeout(to); ok(b); }; });
     p.catch(() => { });
-    try {
-    for (let i = 0; i < data.length; i += 20) { const d = data.slice(i, i + 20); if (this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(d); else await this.tx.writeValue(d); }
-    } catch (e) { clearTimeout(to); this.done = null; throw e; } // altrimenti il timer annullerebbe un comando successivo
+    try { await Promise.race([this.write(data), p]); } catch (e) { clearTimeout(to); this.done = null; throw e; } // altrimenti il timer annullerebbe un comando successivo
     return p;
+  }
+  async write(data) { for (let i = 0; i < data.length; i += 20) { const d = data.slice(i, i + 20); if (this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(d); else await this.tx.writeValue(d); } }
+  async listen(ok, ms) { // ascolto puro della rete dell'auto: l'adattatore scrive finché non riceve un carattere
+    if (!C.allowed('ATMA')) throw new Error('Comando bloccato: ATMA'); this.buf = ''; this.done = null; await Promise.race([this.write(new TextEncoder().encode('ATMA\r')), new Promise((_, no) => setTimeout(() => no(new Error("L'adattatore non risponde a ATMA")), 8000))]);
+    for (const end = Date.now() + ms; Date.now() < end && !this.buf.includes('>') && !ok(this.buf);) await new Promise(r => setTimeout(r, 40));
+    if (this.buf.includes('>')) { const b = this.buf; this.buf = ''; return b; } return this.ask('ATMA', ' ', 4000);
   }
   close() { try { this.dev.gatt.disconnect(); } catch (e) { } }
 }
 
 /* avvisi */
 let ac, muted = false, lock;
-function beep(n) { if (!ac || muted) return; for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g).connect(ac.destination); o.start(ac.currentTime + i * .28); o.stop(ac.currentTime + i * .28 + .16); } }
+function beep(n) { if (!ac || muted) return; if (ac.state !== 'running') ac.resume().catch(() => { }); for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g).connect(ac.destination); o.start(ac.currentTime + i * .28); o.stop(ac.currentTime + i * .28 + .16); } }
 function say(t) { if (muted || !t || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; speechSynthesis.speak(u); }
 function unlock() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { } say('Avvisi attivi.'); }
 async function awake() { try { lock = await navigator.wakeLock.request('screen'); return true; } catch (e) { return false; } }
 document.addEventListener('visibilitychange', () => { // iOS ferma pagina e Bluetooth quando cambi app: al ritorno ci si ricollega senza aspettare
-  if (!T) return; if (document.hidden) { T.gone = Date.now(); return; }
+  if (!T) return; if (document.hidden) { T.gone = Date.now(); flush(); return; }
   awake(); if (Date.now() - (T.gone || Date.now()) < 1500) return; T.back = Date.now(); if (T.io.done) T.io.ko(); if (T.go) T.go();
 });
 
@@ -167,19 +187,20 @@ function sensors(me) {
     me.met = '14 °C, sereno, vento 14 km/h (raffiche 36) · simulato'; me.m.meteo.push({ t: me.now(), text: me.met });
     const i = setInterval(() => { const t = me.now(); alt(140 + 40 * Math.sin(t / 30)); const y = .3 * Math.sin(t / 3); me.rec('gLat', y); me.rec('gTot', Math.hypot(me.m.v.gLon || 0, y)); }, 500); off.push(() => clearInterval(i)); return;
   }
+  const on = () => me.job || Date.now() - me.carAt < 60000; // senza l'auto non si registra: un viaggio dimenticato non deve allungarsi
   const F = new C.Alt(), G = new C.Gforce(), H = new C.Turn(); let tz = 0, tm = 0, tg = 0, pp = null;
   if (navigator.geolocation) {
     const w = navigator.geolocation.watchPosition(p => {
-      const t = me.now(), z = F.feed(p.coords.altitude, p.coords.altitudeAccuracy, t, me.m.still(t)); me.zacc = p.coords.altitudeAccuracy; me.zerr = z === null && !me.line.length ? 'segnale debole' : '';
-      if (z !== null && t - tz >= 2) { tz = t; alt(z); }
-      const y = p.coords.accuracy <= 25 ? H.feed(p.coords.heading === null ? NaN : p.coords.heading, p.coords.speed, t) : null; if (y !== null) me.rec('gLat', y);
+      const t = me.now(), z = F.feed(p.coords.altitude, p.coords.altitudeAccuracy, t, me.m.still(t)); me.zacc = p.coords.altitudeAccuracy; me.zerr = !on() ? "aspetto l'auto" : z === null && !me.line.length ? 'segnale debole' : ''; const go = on();
+      if (go && z !== null && t - tz >= 2) { tz = t; alt(z); }
+      const y = p.coords.accuracy <= 25 ? H.feed(p.coords.heading === null ? NaN : p.coords.heading, p.coords.speed, t) : null; if (go && y !== null) me.rec('gLat', y);
       const { latitude: a, longitude: o, accuracy: ac } = p.coords, dist = pp ? Math.hypot(a - pp.a, (o - pp.o) * Math.cos(a * Math.PI / 180)) * 111320 : 1e9; // percorso: solo nell'archivio del telefono, mai nel rapporto né nel CSV
-      if (ac <= 50 && (dist > 15 && t - (pp ? pp.t : 0) >= 2 || t - (pp ? pp.t : 0) >= 30)) { pp = { a, o, t }; me.pend.push([Math.round(t * 100) / 100, 'pos', +a.toFixed(5), +o.toFixed(5)]); }
+      if (go && ac <= 50 && (dist > 15 && t - (pp ? pp.t : 0) >= 2 || t - (pp ? pp.t : 0) >= 30)) { pp = { a, o, t }; me.pend.push([Math.round(t * 100) / 100, 'pos', +a.toFixed(5), +o.toFixed(5)]); }
       if (t > tm) { tm = t + 120; weather(...coarse(p)).then(x => { tm = me.now() + 900; me.met = x; me.m.meteo.push({ t: me.now(), text: x }); }, () => { if (!me.met) me.met = 'Non disponibile: riprovo fra 2 minuti'; }); }
     }, e => { if (e.code === 1) me.zerr = 'GPS non permesso'; else if (!me.line.length) me.zerr = 'cerco il GPS'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
     off.push(() => navigator.geolocation.clearWatch(w));
   } else me.zerr = 'GPS non disponibile qui';
-  const h = e => { const t = me.now(), g = G.feed(e.acceleration, e.accelerationIncludingGravity, t); if (g !== null && t - tg >= .25) { tg = t; me.rec('gTot', g); } };
+  const h = e => { const t = me.now(), g = G.feed(e.acceleration, e.accelerationIncludingGravity, t); if (g !== null && t - tg >= .25) { tg = t; if (on()) me.rec('gTot', g); } };
   addEventListener('devicemotion', h); off.push(() => removeEventListener('devicemotion', h));
   const need = window.DeviceMotionEvent && DeviceMotionEvent.requestPermission, first = () => { if (tg === 0) $('#gon').onclick(); }; // iOS vuole un tocco: vale il primo, ovunque
   if (need) { document.addEventListener('click', first, { once: true }); off.push(() => document.removeEventListener('click', first)); }
@@ -189,7 +210,7 @@ function plot(el, p, unit, name = 'Quota', span = 20) {
   if (p.length < 2) { el.innerHTML = ''; return; }
   const W = 600, H = 170, L = 52, B = 26, zs = p.map(x => x[1]), mn = Math.min(...zs), mx = Math.max(...zs), q = 10 ** Math.floor(Math.log10(Math.max(span, mx - mn) / 2)), lo = Math.floor(mn / q) * q, hi = Math.max(lo + span, Math.ceil(mx / q) * q), dc = q < 1 ? q < .1 ? 2 : 1 : 0, a = p[0][0], b = Math.max(a + .01, p[p.length - 1][0]);
   const X = v => L + (v - a) / (b - a) * (W - L - 6), Y = v => 10 + (hi - v) / (hi - lo) * (H - B - 10), d = p.map(x => X(x[0]).toFixed(1) + ' ' + Y(x[1]).toFixed(1)).join('L');
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} da ${it(mn, dc)} a ${it(mx, dc)}">${[lo, (lo + hi) / 2, hi].map(v => `<path d="M${L} ${Y(v)}H${W - 6}" stroke="#2c2f33"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end">${it(v, (hi - lo) / 2 % 1 ? Math.max(1, dc) : dc)}</text>`).join('')}<path d="M${d}L${X(b)} ${Y(lo)}L${L} ${Y(lo)}Z" fill="#74b58a" opacity=".2"/><path d="M${d}" fill="none" stroke="#74b58a" stroke-width="3" stroke-linejoin="round"/><text x="${L}" y="${H - 4}">${it(a, 1)}</text><text x="${W - 6}" y="${H - 4}" text-anchor="end">${it(b, 1)} ${unit}</text></svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} da ${it(mn, dc)} a ${it(mx, dc)}">${[lo, (lo + hi) / 2, hi].map(v => `<path d="M${L} ${Y(v)}H${W - 6}" stroke="#2c2f33"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end">${it(v, Math.max(dc, (String(+v.toFixed(3)).split('.')[1] || '').length))}</text>`).join('')}<path d="M${d}L${X(b)} ${Y(lo)}L${L} ${Y(lo)}Z" fill="#74b58a" opacity=".2"/><path d="M${d}" fill="none" stroke="#74b58a" stroke-width="3" stroke-linejoin="round"/><text x="${L}" y="${H - 4}">${it(a, 1)}</text><text x="${W - 6}" y="${H - 4}" text-anchor="end">${it(b, 1)} ${unit}</text></svg>`;
   return ev => { const r = el.getBoundingClientRect(), v = a + ((ev.clientX - r.left) / r.width * W - L) / (W - L - 6) * (b - a); return p.reduce((m, x) => Math.abs(x[0] - v) < Math.abs(m[0] - v) ? x : m); };
 }
 function drawEnv(m, t) {
@@ -206,7 +227,7 @@ async function check() {
   const row = async (n, f) => { const l = document.createElement('li'); l.innerHTML = `<div>${n}</div><span>provo…</span>`; box.append(l); let ok = true, x; try { x = await f(); } catch (e) { ok = false; x = e.message || 'no'; } l.lastChild.innerHTML = `${esc(x || '')} <b class="${ok ? 'ok' : 'no'}">${ok ? 'funziona' : 'NO'}</b>`; return ok; };
   const need = (c, m) => { if (!c) throw new Error(m || 'assente'); }; let pos; const all = [];
   all.push(await row('Bluetooth', async () => { need(navigator.bluetooth, isSecureContext ? 'browser non adatto' : 'serve https'); if (navigator.bluetooth.getAvailability) need(await late(navigator.bluetooth.getAvailability(), 4000), 'spento o non permesso'); }));
-  all.push(await row('Memoria viaggi', async () => { await save({ id: -1, src: 'test', sum: {} }, [[0, 'spd', 1]]); const n = (await rowsOf(-1)).length; await drop(-1); need(n === 1, 'non salva'); }));
+  all.push(await row('Memoria viaggi', async () => { need(await tx(['trips', 'chunks'], 'readwrite', t => { const s = t.objectStore('trips'); s.put({ id: -1 }); const x = s.get(-1); s.delete(-1); t.objectStore('chunks').add({ trip: -1, rows: [] }); wipe(t, -1); return x; }), 'non salva'); }));
   all.push(await row('GPS e quota', async () => { need(navigator.geolocation); pos = await late(new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, e => no(new Error(e.code === 1 ? 'non permesso' : 'nessun segnale')), { enableHighAccuracy: true, timeout: 20000 })), 40000); need(pos.coords.altitude != null, 'posizione sì, quota no'); return `${it(pos.coords.altitude, 0)} m ±${it(pos.coords.altitudeAccuracy, 0)}`; }));
   all.push(await row('Meteo', async () => { need(pos, 'serve il GPS'); return late(weather(...coarse(pos)), 10000); }));
   all.push(await row('Sensore g', async () => { need(await late(mo, 30000) === 'granted', 'non permesso'); await late(new Promise(ok => addEventListener('devicemotion', e => e.accelerationIncludingGravity && e.accelerationIncludingGravity.x != null && ok())), 3000); }));
@@ -242,19 +263,19 @@ $('#mapr').onclick = () => { if (mapN) { follow = true; redraw(); meAt(15); } };
 
 // mappa di destra: MapLibre con OpenFreeMap, percorso da OSRM; tutti gratuiti, senza chiave e senza cookie
 const LIB = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.', SRI = { js: 'sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF', css: 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK' };
-let M = null, me, pin, follow = true, way = null, wayT = 0; // M = promessa della mappa; way = itinerario disegnato
-const lib = x => x === 'js' && window.maplibregl ? Promise.resolve() : new Promise((ok, no) => { const j = x === 'js', e = document.createElement(j ? 'script' : 'link'); if (!j) e.rel = 'stylesheet'; e.integrity = SRI[x]; e.crossOrigin = 'anonymous'; e.onload = ok; e.onerror = () => no(new Error('controlla la connessione')); e[j ? 'src' : 'href'] = LIB + x; document.head.append(e); });
+let M = null, mk = null, me, pin, follow = true, way = null, wayT = 0; // M = promessa della mappa; way = itinerario disegnato
+const libs = {}, lib = x => x === 'js' && window.maplibregl ? Promise.resolve() : libs[x] = libs[x] || new Promise((ok, no) => { const j = x === 'js', e = document.createElement(j ? 'script' : 'link'); if (!j) e.rel = 'stylesheet'; e.integrity = SRI[x]; e.crossOrigin = 'anonymous'; e.onload = ok; e.onerror = () => { delete libs[x]; e.remove(); no(new Error('controlla la connessione')); }; e[j ? 'src' : 'href'] = LIB + x; document.head.append(e); });
 const eta = (b, x) => { const e = $('#eta'); e.hidden = !b; e.children[0].textContent = b || ''; e.children[1].textContent = x || ''; };
 const mine = () => M = M || (async () => {
   await Promise.all([lib('js'), lib('css')]); const p = mapN || { a: 46.5, o: 2.5 };
-  const m = new maplibregl.Map({ container: 'mm', style: 'https://tiles.openfreemap.org/styles/liberty', center: [p.o, p.a], zoom: mapN ? 14 : 4.5, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true, customAttribution: 'Percorso OSRM' } });
+  const m = mk = new maplibregl.Map({ container: 'mm', style: 'https://tiles.openfreemap.org/styles/liberty', center: [p.o, p.a], zoom: mapN ? 14 : 4.5, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true, customAttribution: 'Percorso OSRM' } });
   m.touchZoomRotate.disableRotation(); m.on('dragstart', () => follow = false); await new Promise((ok, no) => { m.once('style.load', ok); setTimeout(() => no(new Error('non risponde')), 20000); });
   for (const l of m.getStyle().layers) if (JSON.stringify((l.layout || {})['text-field'] || '').includes('name')) m.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:it'], ['get', 'name:latin'], ['get', 'name']]);
   m.setPaintProperty('water', 'fill-color', '#90daee'); setTimeout(() => $('#mm .maplibregl-ctrl-attrib').classList.remove('maplibregl-compact-show'), 6000); // i crediti restano sotto la (i)
   const under = m.getStyle().layers.find(l => l.type === 'symbol').id, line = (id, color, width) => m.addLayer({ id, type: 'line', source: 'way', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width } }, under);
   m.addSource('way', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); line('way1', '#0b2fb8', 8); line('way2', '#2f6bff', 5);
   const dot = document.createElement('div'); dot.className = 'me'; me = new maplibregl.Marker({ element: dot }); pin = new maplibregl.Marker({ color: '#ea4335' }); return m;
-})().catch(e => { M = null; $('#mm').innerHTML = ''; eta('Mappa non disponibile', e.message); throw e; });
+})().catch(e => { M = null; if (mk) { mk.remove(); mk = null; } $('#mm').innerHTML = ''; eta('Mappa non disponibile', e.message); throw e; });
 const meAt = z => { if (M && mapN) M.then(m => { const c = [mapN.o, mapN.a]; me.setLngLat(c).addTo(m); if (follow) m.easeTo({ center: c, zoom: z || Math.max(m.getZoom(), 14), duration: 900 }); }).catch(() => { }); };
 const lasts = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${m % 60} min`; };
 async function wayGo() { // il servizio è condiviso: si ricalcola solo se cambia la destinazione o se esci di strada
@@ -275,11 +296,12 @@ function wayNow() { // tempo e strada che restano, da dove sei
   eta(lasts(way.s * left), `${it(way.m * left / 1000, way.m * left < 1e4 ? 1 : 0)} km · arrivo ${new Date(Date.now() + way.s * left * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · senza traffico`);
 }
 const phone = matchMedia('(pointer:coarse)').matches; // sul telefono c'è l'app di Waze: si apre solo se la chiedi
-$('#dest').oninput = e => { $('#wz').hidden = true; if (!e.target.value && D) { D = null; $('#gom').textContent = ''; redraw(); wayGo(); } };
+$('#dest').oninput = e => { richiesta++; $('#wz').hidden = true; if (!e.target.value && D) { D = null; $('#gom').textContent = ''; redraw(); wayGo(); } };
 // preferito: "nome" oppure "nome@lat,lon"
 function favs() { return JSON.parse(localStorage.getItem('fav') || '[]').map(x => { const m = /^(.*)@(-?[\d.]+),(-?[\d.]+)$/.exec(x); return m ? { n: m[1], a: +m[2], o: +m[3] } : { n: x }; }); }
+let richiesta = 0;
 $('#go').onsubmit = async e => {
-  e.preventDefault(); $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null;
+  e.preventDefault(); const n = ++richiesta, stale = () => n !== richiesta; $('#gom').textContent = 'Cerco…'; $('#wz').hidden = true; D = null; // se cambi idea mentre cerca, vale l'ultima
   try {
     const near = mapN ? `&lat=${mapN.a.toFixed(1)}&lon=${mapN.o.toFixed(1)}` : '';
     const q = $('#dest').value, own = favs().find(f => f.n === q && f.a); let x = own ? { geometry: { coordinates: [own.o, own.a] }, properties: { name: own.n, src: 'punto salvato' } } : null;
@@ -288,14 +310,14 @@ $('#go').onsubmit = async e => {
       if (f && f.properties.type === 'housenumber' && f.properties.score > .7) x = { geometry: f.geometry, properties: { ...f.properties, name: '', country: 'Francia', src: 'Base Adresse Nationale' } };
     } catch (e) { }
     if (!x) { const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q) + near); if (!r.ok) throw new Error('ricerca non disponibile'); x = (await r.json()).features[0]; }
-    if (!x) throw new Error('indirizzo non trovato');
+    if (stale()) return; if (!x) throw new Error('indirizzo non trovato');
     const [o, a] = x.geometry.coordinates, i = x.properties; D = { q: a.toFixed(5) + ',' + o.toFixed(5) };
     $('#gom').textContent = [i.name, [i.housenumber, i.street].filter(Boolean).join(' '), i.city, i.country].filter(Boolean).join(', ') + ' · ' + (i.src === 'punto salvato' ? i.src : 'indirizzi © ' + (i.src || 'OpenStreetMap'));
     $('#wz').href = `https://waze.com/ul?ll=${D.q}&navigate=yes`; $('#wz').hidden = !phone; redraw(); wayGo(); $('#dest').blur();
-  } catch (x) { $('#gom').textContent = 'Non riesco: ' + x.message; }
+  } catch (x) { if (stale()) return; $('#gom').textContent = 'Non riesco: ' + x.message; if (way) { redraw(); wayGo(); } }
 };
-// destinazioni salvate: stanno solo su questo telefono. Arrivano da un link #preferiti=uno|due, che il browser non invia al sito.
-if (location.hash.startsWith('#preferiti=')) { try { localStorage.setItem('fav', JSON.stringify(decodeURIComponent(location.hash.slice(11)).split('|').map(x => x.trim()).filter(Boolean).slice(0, 12))); } catch (e) { } history.replaceState(null, '', location.pathname + '#mappe'); }
+// destinazioni salvate: stanno solo su questo telefono. I punti salvati sul posto restano. Arrivano da un link #preferiti=uno|due, che il browser non invia al sito.
+if (location.hash.startsWith('#preferiti=')) { try { const f = decodeURIComponent(location.hash.slice(11)).split('|').map(x => x.trim()).filter(Boolean), mine = favs().filter(x => x.a).map(x => [x.n, `${x.n}@${x.a},${x.o}`]); localStorage.setItem('fav', JSON.stringify([...f.map(x => (mine.find(y => y[0] === x) || [0, x])[1]), ...mine.filter(y => !f.some(x => x.split('@')[0] === y[0])).map(y => y[1])].slice(0, 12))); } catch (e) { } history.replaceState(null, '', location.pathname + '#mappe'); }
 function favDraw() {
   const f = favs(), e = $('#fav'); e.hidden = !f.length; e.innerHTML = '<option value="">★</option>' + f.map(x => `<option>${esc(x.n)}</option>`).join('') + '<option value="+">Sono arrivato: salva questo punto</option>';
 }
@@ -326,8 +348,8 @@ async function begin(src, io) {
     try {
       if (io.open) { $('#link').textContent = 'Collegamento…'; await Promise.race([io.open(), new Promise((_, no) => { me.go = () => no(new Error('Collegamento interrotto')); setTimeout(me.go, 20000); })]); }
       me.s = new C.Session(io, {
-        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, mix: i.mix, proto: i.proto, why: i.why, nak: i.nak }; }, value: me.rec,
-        codes: async c => { const f = m.codes(c, me.known, me.now()); if (f.length) { me.known.push(...f); if (src !== 'demo') localStorage.setItem('known', JSON.stringify(me.known)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
+        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, mix: i.mix, proto: i.proto, why: i.why, nak: i.nak, tm: i.tm }; }, value: me.rec, busy: () => m.busy(me.now()), still: () => m.still(me.now()), note: x => { if (me.nota !== x) m.event(me.now(), 'note', 0, me.nota = x); },
+        codes: async c => { const f = m.codes(c, me.known, me.now()); const l = c.full ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [...me.known, ...f]; if (l.join() !== me.known.join()) { me.known = l; if (src !== 'demo') localStorage.setItem('known', JSON.stringify(l)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
         cycle: () => { fails = 0; me.live = true; me.carAt = Date.now(); if (me.stop) me.s.stop = true; }
       });
       await me.s.init(); if (me.stop) break;
@@ -337,29 +359,34 @@ async function begin(src, io) {
       if (me.stop) break;
       const bg = document.hidden || Date.now() - (me.back || 0) < 12000; // colpa del cambio di app, non dell'adattatore
       if (me.live) { if (!bg) say('Collegamento perso.'); m.event(me.now(), 'link', 0, bg ? "Lettura interrotta: sull'iPhone c'era un'altra app davanti" : 'Collegamento perso: ' + e.message); }
-      me.live = false; me.err = bg ? "C'era un'altra app davanti." : e.message; fails = bg ? 0 : fails + 1; $('#link').textContent = 'Riprovo…';
+      me.live = me.job = false; me.err = bg ? "C'era un'altra app davanti." : e.message; fails = bg ? 0 : fails + 1; $('#link').textContent = 'Riprovo…';
       if (io.close) io.close(); await new Promise(r => { me.go = r; setTimeout(r, Math.min(15000, document.hidden ? 5000 : 300 + 2000 * fails)); });
     }
   }
 }
-async function flush(me = T) { if (!me || !me.pend.length) return; const r = me.pend; me.pend = []; try { await save({ id: me.id, src: me.src, sum: me.m.summary() }, r); me.saveErr = null; } catch (e) { me.pend = r.concat(me.pend); me.saveErr = 'Memoria piena o bloccata: i dati non vengono salvati.'; } }
+async function flush(me = T, end) { // a fine viaggio si salva anche senza misure nuove; senza letture dell'auto non c'è viaggio
+  if (!me || !me.m.n || (!me.pend.length && !end)) return; const r = me.pend; me.pend = [];
+  try { await save({ id: me.id, src: me.src, rules: C.RULES, sum: me.m.summary() }, r); me.saveErr = null; } catch (e) { me.pend = r.concat(me.pend); me.saveErr = e.name === 'QuotaExceededError' ? "Memoria dell'iPhone piena." : 'Archivio bloccato: riprovo da sola.'; }
+}
 setInterval(() => { // auto spenta e "Termina viaggio" dimenticato: dopo 10 minuti si chiude da solo e lascia spegnere lo schermo. Il tempo in cui iOS ferma la pagina non conta.
-  flush(); if (!T || T.src !== 'auto') return; T.idle = T.live ? 0 : (T.idle || 0) + 1; if (T.idle >= 120) finish();
+  if (unsaved) flush(unsaved, true).then(() => { if (unsaved && !unsaved.saveErr) { unsaved = null; if (!$('#p-trip').hidden) drawTrips(); } });
+  flush(); if (!T || T.src !== 'auto') return; T.idle = T.live ? 0 : (T.idle || 0) + 1; if (T.idle >= 120) finish(true); // senza cambiare schermata: potresti guardare la mappa
 }, 5000); addEventListener('pagehide', () => flush());
 async function finish(next) {
-  const me = T; if (!me) return; me.m.cut(me.now()); me.stop = true; me.off(); if (me.s) me.s.stop = true; if (me.io.close) me.io.close(); await flush(me); T = null; if (lock) { lock.release().catch(() => { }); lock = null; }
-  kick(); $('#start').hidden = false; $('#running').hidden = true; $('#fap').hidden = true; $('#link').textContent = 'Non collegata'; setState('', 'Viaggio salvato', 'Lo trovi in Viaggi, pronto per Claude.');
-  if (!next && me.m.n) { show('trip'); openTrip(me.id); }
+  const me = T; if (!me) return; me.m.end(); me.m.cut(me.now(), me.m.v.rpm === 0 ? undefined : 'viaggio chiuso prima della fine'); me.stop = true; me.off(); if (me.s) me.s.stop = true; if (me.io.close) me.io.close(); await flush(me, true); if (me.saveErr) unsaved = me; T = null; if (lock) { lock.release().catch(() => { }); lock = null; }
+  kick(); $('#start').hidden = false; $('#running').hidden = true; $('#fap').hidden = true; $('#link').textContent = 'Non collegata'; $('#vals').innerHTML = $('#zp').innerHTML = ''; cells = {}; for (const i of ['#g', '#z']) $(i).textContent = '–'; $('#gt').textContent = $('#gpk').textContent = $('#zi').textContent = ''; $('#bar span').textContent = 'Giulia';
+  if (!me.m.n) setState('', 'Pronta', "Nessuna lettura dall'auto: niente da salvare."); else if (unsaved) setState(2, 'Viaggio non salvato', me.saveErr + ' Non chiudere questa pagina.'); else setState('', 'Viaggio salvato', 'Lo trovi in Viaggi, pronto per Claude.');
+  if (unsaved) show('trip'); else if (!next && me.m.n) { show('trip'); openTrip(me.id); }
 }
 // l'elenco mostra solo i Vgate (per nome o servizio); se non compare, al tocco successivo mostra tutti i Bluetooth vicini
 const VGATE = [...['IOS-V', 'IOS-v', 'Vgate', 'VGATE', 'vLink', 'V-LINK', 'VLink', 'iCar', 'OBD'].map(n => ({ namePrefix: n })), { services: [SERV[0]] }, { services: [SERV[1]] }]; let every = false;
 $('#connect').onclick = async () => {
-  if (!navigator.bluetooth) return setState(1, 'Aprila in Bluefy', 'Questo browser non può usare il Bluetooth.');
-  unlock();
-  try { const d = await navigator.bluetooth.requestDevice({ ...(every ? { acceptAllDevices: true } : { filters: VGATE }), optionalServices: SERV }); begin('auto', new Ble(d)); }
-  catch (e) { if (every) return setState('', 'Nessun adattatore scelto', e.message); every = true; setState('', 'Vgate non trovato', 'Tocca ancora Collega: ti mostro tutti i Bluetooth vicini.'); }
+  if (T) return; if (!navigator.bluetooth) return setState(1, 'Aprila in Bluefy', 'Questo browser non può usare il Bluetooth.');
+  unlock(); pick = Date.now();
+  try { const d = await navigator.bluetooth.requestDevice({ ...(every ? { acceptAllDevices: true } : { filters: VGATE }), optionalServices: SERV }); pick = 0; if (!T) begin('auto', new Ble(d)); }
+  catch (e) { pick = 0; if (T) return; if (every) return setState('', 'Nessun adattatore scelto', e.message); every = true; setState('', 'Vgate non trovato', 'Tocca ancora Collega: ti mostro tutti i Bluetooth vicini.'); }
 };
-$('#demo').onclick = () => { unlock(); begin('demo', new C.FakeCar(4)); };
+$('#demo').onclick = () => { if (T) return; unlock(); begin('demo', new C.FakeCar(4)); };
 $('#end').onclick = () => finish(); $('#test').onclick = check;
 $('#mute').onclick = e => { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); e.target.textContent = 'Avvisi a voce: ' + (muted ? 'no' : 'sì'); };
 
@@ -394,8 +421,9 @@ function cell(k) {
 setInterval(() => {
   if (!T) return; const m = T.m, t = T.now(); T.rate = m.n - lastN; lastN = m.n;
   kick(); for (const k of ['hp', 'cool', 'dpfIn']) $('#s-' + k).textContent = it(fresh(k), 0); $('#s-g').textContent = it(t - (m.at.gLon || -9) < 5 ? m.v.gLon : null, 2); $('#s-alt').textContent = it(fresh('alt'), 0); $('#s-met').textContent = (/^-?\d+ °C/.exec(T.met) || ['–'])[0];
-  for (const k in m.v) { if (['alt', 'gLon', 'gTot', 'gLat'].includes(k)) continue; const c = cell(k); c.s.textContent = it(m.v[k], dec(k)); c.d.classList.toggle('old', t - m.at[k] > 60);
+  for (const k in m.v) { if (['alt', 'gLon', 'gTot', 'gLat'].includes(k)) continue; const c = cell(k); c.s.textContent = say1(k, m.v[k]); c.d.classList.toggle('old', t - m.at[k] > 60);
     c.h.push(m.v[k]); if (c.h.length > 90) c.h.shift(); const lo = Math.min(...c.h), hi = Math.max(...c.h), x = c.c; x.clearRect(0, 0, 280, 40); x.strokeStyle = '#8fa3b8'; x.lineWidth = 2; x.beginPath(); c.h.forEach((v, i) => x.lineTo(i * 280 / 89, hi === lo ? 20 : 36 - (v - lo) / (hi - lo) * 32)); x.stroke(); }
+  $('#bar span').textContent = ['Giulia', t - m.at.dna < 400 ? say1('dna', m.v.dna) : '', t - m.at.gear < 5 ? m.v.gear + 'ª' : ''].filter(Boolean).join(' · ');
   if (T.live) $('#link').textContent = `${T.src === 'demo' ? 'Simulazione' : Math.max(0, T.rate) + ' letture/s'} · ${it(m.km, 1)} km`;
   drawFap(m, t); drawEnv(m, t);
   const co = m.last, codes = co ? [...new Set([...co.stored, ...co.pending])] : [];
@@ -412,7 +440,7 @@ function drawFap(m, t) {
   if (!seen) { a = 'Rigenerazione: non so'; b = 'Temperatura FAP non disponibile'; }
   else if (on) { a = 'RIGENERAZIONE IN CORSO'; b = `${ecu ? it(m.v.aProg, 0) + '% · ' : ''}da ${it(Math.max(0, t - g.since) / 60, 1)} min · ${it(m.v.dpfIn, 0)} °C`; }
   else if (!ecu && m.v.dpfIn > 500) { a = 'Rigenerazione: forse sta iniziando'; b = it(m.v.dpfIn, 0) + ' °C'; }
-  else { a = 'Rigenerazione: no'; b = last ? `ultima finita alle ${new Date((last.t + last.min * 60) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : `FAP a ${it(m.v.dpfIn, 0)} °C`; }
+  else { a = 'Rigenerazione: no'; b = last ? `${last.cut ? 'ultima interrotta' : last.lost ? 'ultima vista fino' : 'ultima finita'} alle ${new Date((last.t + last.min * 60) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : `FAP a ${it(m.v.dpfIn, 0)} °C`; }
   e.hidden = false; e.classList.toggle('on', !!on); e.children[0].textContent = a; e.children[1].textContent = b;
 }
 
@@ -462,56 +490,76 @@ const evList = ev => ev.length ? `<ul>${[...ev].reverse().map(e => `<li><time>${
 async function drawErr() {
   const box = $('#p-err'); if (box.hidden) return; let s = T && T.m.summary(), src = T && T.src; const real = src === 'demo' ? [] : (await trips()).filter(x => x.src !== 'demo'); if (!s) { const l = real.find(x => x.sum.codes); s = l && l.sum; }
   if (!s) { box.innerHTML = '<h2>Codici</h2><p>Nessuna lettura ancora. I codici compaiono al primo collegamento.</p>'; return; }
-  const c = s.codes, all = c ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [], f = s.freeze;
+  const c = s.codes, all = c ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [], f = s.freeze, jm = i => T && T.jk === i ? `<p id="jm" role="status">${esc(T.jm || '')}</p>` : '';
   box.innerHTML = `<h2>Codici</h2>${src === 'demo' ? '<p>Dati simulati, non della tua auto.</p>' : ''}${all.length ? all.map(x => `<div class="code">${esc(x)}</div><p>${x === 'P061A' ? 'Controllo interno della coppia motore. ' : ''}${c.stored.includes(x) ? 'Confermato' : c.pending.includes(x) ? 'In attesa' : 'Permanente'}, ${esc(C.seen(x, [...real.map(o => o.sum), s]))}</p>`).join('') : `<p>${c ? 'Nessun codice nella centralina motore.' : 'Codici non letti.'}</p>`}${c && c.mil !== undefined ? `<p>Spia motore: ${c.mil ? 'accesa' : 'spenta'}</p>` : ''}${c && c.ready ? `<h2>Autodiagnosi</h2><p>Completate: ${esc(c.ready.ok.join(', ') || 'nessuna')}.<br>Non completate: ${esc(c.ready.no.join(', ') || 'nessuna')}.</p>` : ''}
-  ${f ? `<h2>Istante del guasto (${esc(f.dtc)})</h2><p>${esc(C.faultAt(f, [...real.map(o => o.sum), s]))}</p><dl>${Object.keys(f).filter(k => C.META[k]).map(k => `<dt>${esc(C.META[k][0])}</dt><dd>${it(f[k], dec(k))} ${esc(C.META[k][1])}</dd>`).join('')}</dl>` : ''}<h2>Eventi</h2>${evList(s.ev)}`;
+  ${f ? `<h2>Istante del guasto (${esc(f.dtc)})</h2><p>${esc(C.faultAt(f, [...real.map(o => o.sum), s]))}</p><dl>${Object.keys(f).filter(k => C.META[k]).map(k => `<dt>${esc(C.META[k][0])}</dt><dd>${it(f[k], dec(k))} ${esc(C.META[k][1])}</dd>`).join('')}</dl>` : ''}<h2>Altre centraline</h2>${s.units ? `<dl>${s.units.l.map(x => `<dt>${esc(C.UNITS[x.u])}</dt><dd>${x.ok && !x.l.length ? 'nessun codice' : C.unitText(x).map(esc).join('<br>')}</dd>`).join('')}</dl>` : ''}<p>Carrozzeria, cambio, quadro, radar. Lettura a richiesta, da ferma. Un fusibile o un filamento interrotto può non lasciare codici.</p>${T ? '<div class="row"><button id="un">Leggi le altre centraline</button></div>' : ''}${jm(0)}
+  <h2>Lunotto termico</h2>${s.load ? `<p>${esc(C.loadText(s.load))}</p>` : ''}<p>Prova di 2 minuti, da ferma e a motore acceso: guardo se la corrente cambia quando lo accendi. Fai prima la ventola al massimo, che serve da confronto.</p>${T ? '<div class="row"><button id="ven">Prova la ventola</button><button id="lun">Prova il lunotto</button></div>' : ''}${jm(1)}<h2>Eventi</h2>${evList(s.ev)}`;
+  if (!T) return; $('#un').onclick = () => job(0, 'Leggo le altre centraline: circa 15 secondi.', async (S, m, t) => { const l = await S.units(); if (!l.length) return 'Con questo collegamento non posso raggiungere le altre centraline.'; m.units = { t: t(), l }; return l.some(x => x.ok) ? 'Fatto.' : 'Nessuna altra centralina ha risposto.'; });
+  for (const [id, k, on, off] of [['ven', 'ventola', 'Ventola al massimo', 'Ventola spenta'], ['lun', 'lunotto', 'Accendi il lunotto', 'Lunotto spento']]) $('#' + id).onclick = () => job(1, 'Preparo la prova.', async (S, m) => { const x = await S.load(i => tell((i % 2 ? on : off) + '.', i + 1)); m.load = { ...m.load, [k]: x }; return 'Prova finita.'; });
 }
+function tell(x, i) { T.jm = `${i} di 5: ${x}`; say(x); beep(1); const e = $('#jm'); if (e) e.textContent = T.jm; }
+// Controllo a richiesta: solo da fermi e uno alla volta. Lo esegue il ciclo di lettura fra un giro e l'altro.
+function job(where, first, f) {
+  const me = T, put = x => { me.jm = x; if (T === me) drawErr(); }; if (!me || me.job) return; me.jk = where; if (!me.live) return put('Aspetta il collegamento.');
+  if (me.src !== 'demo' && (!me.m.still(me.now()) || !(me.m.v.rpm > 0))) return put('Solo da ferma, con il motore acceso.');
+  me.job = true; put(first); me.s.job = async S => { let x; try { x = await f(S, me.m, me.now); } catch (e) { x = 'Interrotto: ' + e.message; throw e; } finally { me.job = false; put(x); } };
+}
+let view = 0; // una pagina lenta non copre quella aperta dopo
 async function drawTrips() {
-  const l = await trips(), box = $('#p-trip'), own = l.filter(x => x.src !== 'demo').map(x => x.sum), fl = C.fapLog(own), he = C.health(own);
-  box.innerHTML = `<h2>Viaggi</h2>${l.length ? `<ul class="keys">${l.map(x => `<li><button data-id="${x.id}">${esc(C.when(x.id / 1000).replace(/:\d\d$/, ''))}${x.src === 'demo' ? ' · simulato' : ''}<span>${it(x.sum.km, 0)} km${x.sum.regens.length ? ' · FAP rigenerato' : ''}${x.sum.ev.some(e => e.sev === 2) ? ' · avvisi' : ''}</span></button></li>`).join('')}</ul>` : '<p>Ancora nessun viaggio. Collega la Giulia o importa i log di Car Scanner.</p>'}<p>Dopo 30 giorni di ogni viaggio resta solo il riassunto, per non riempire l'iPhone.</p><h2>Salute, ultimo viaggio</h2>${he.length ? `<ul>${he.map(x => `<li${x.bad ? ' style="color:var(--amber)"' : ''}>${esc(x.text)}</li>`).join('')}</ul>` : '<p>Serve un viaggio di almeno 3 km.</p>'}<h2>Rigenerazioni FAP</h2>${fl.length ? `<ul>${fl.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nessuna vista finora.</p>'}
+  const n = ++view, l = await trips(); if (n !== view) return; const box = $('#p-trip'), own = l.filter(x => x.src !== 'demo').map(x => x.sum), fl = C.fapLog(own), he = C.health(own);
+  box.innerHTML = `${unsaved ? `<h2>Viaggio non salvato</h2><p>${esc(unsaved.saveErr)} Non chiudere questa pagina: intanto puoi mettere al sicuro il rapporto.</p><div class="row"><button class="go" id="rescue">Invia il rapporto</button></div>` : ''}<h2>Viaggi</h2>${l.length ? `<ul class="keys">${l.map(x => `<li><button data-id="${x.id}">${esc(C.when(x.id / 1000).replace(/:\d\d$/, ''))}${x.src === 'demo' ? ' · simulato' : ''}<span>${it(x.sum.km, 0)} km${x.sum.regens.some(g => !g.cut && !g.lost) ? ' · FAP rigenerato' : x.sum.regens.length ? ' · FAP non completato' : ''}${x.sum.ev.some(e => e.sev === 2) ? ' · avvisi' : ''}</span></button></li>`).join('')}</ul>` : '<p>Ancora nessun viaggio. Collega la Giulia o importa i log di Car Scanner.</p>'}<p>Dopo 30 giorni di ogni viaggio resta solo il riassunto, per non riempire l'iPhone.</p><h2>Salute, ultimo viaggio</h2>${he.length ? `<ul>${he.map(x => `<li${x.bad ? ' style="color:var(--amber)"' : ''}>${esc(x.text)}</li>`).join('')}</ul>` : '<p>Serve un viaggio di almeno 3 km.</p>'}<h2>Rigenerazioni FAP</h2>${fl.length ? `<ul>${fl.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nessuna vista finora.</p>'}
   <div class="row"><label class="btn">Importa CSV di Car Scanner<input type="file" id="imp" accept=".csv,text/csv" multiple style="position:absolute;opacity:0;width:1px"></label></div><p id="impmsg" role="status"></p>`;
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openTrip(+b.dataset.id)); $('#imp').onchange = importa;
+  if (unsaved) $('#rescue').onclick = () => { const x = C.report({ src: unsaved.src, sum: unsaved.m.summary() }, unsaved.pend, []); (navigator.share ? navigator.share({ text: x }) : navigator.clipboard.writeText(x)).catch(() => { }); };
 }
 async function importa(e) {
-  let ok = 0; const no = []; 
-  for (const f of e.target.files) {
-    $('#impmsg').textContent = 'Leggo ' + f.name; const b = await f.arrayBuffer(); let x = new TextDecoder().decode(b); if (x.includes('\ufffd')) x = new TextDecoder('windows-1252').decode(b);
+  let ok = 0; const no = [], put = t => { const e = $('#impmsg'); if (e) e.textContent = t; }; imp = true;
+  try { for (const f of [...e.target.files]) {
+    put('Leggo ' + f.name); const b = await f.arrayBuffer(); let x = new TextDecoder().decode(b); if (x.includes('\ufffd')) x = new TextDecoder('windows-1252').decode(b);
     const d = /(\d{4}-\d\d-\d\d)[_ ](\d\d)-(\d\d)-(\d\d)/.exec(f.name), id = d ? Date.parse(`${d[1]}T${d[2]}:${d[3]}:${d[4]}`) : f.lastModified, rows = C.importCsv(x, id);
     if (!rows.length) { no.push(f.name); continue; }
-    const m = new C.Monitor(); for (const [t, k, v] of rows) m.feed(k, v, t); await drop(id); await save({ id, src: 'csv', sum: m.summary() }, rows); ok++;
-  }
-  await drawTrips(); $('#impmsg').textContent = `${ok} viaggi importati.` + (no.length ? ' Senza dati leggibili: ' + no.join(', ') : '');
+    const m = new C.Monitor(); for (const [t, k, v] of rows) m.feed(k, v, t); await drop(id); await save({ id, src: 'csv', rules: C.RULES, sum: m.summary() }, rows); ok++;
+  } } catch (x) { no.push(x.message); } imp = false;
+  if (!$('#impmsg')) return; await drawTrips(); put((ok === 1 ? '1 viaggio importato.' : `${ok} viaggi importati.`) + (no.length ? ' Non riusciti: ' + no.join(', ') : ''));
 }
 const TRK = { spd: [[50, 90, 130], 'km/h', 'Velocità'], gLon: [[-.15, .1, .25], 'g', 'Accelerazione e frenata'], gLat: [[.1, .2, .35], 'g', 'Curve'], slope: [[-3, 0, 3], '%', 'Pendenza'], hp: [[50, 100, 150], 'CV', 'Potenza'], dpfIn: [[250, 400, 500], '°C', 'Temperatura FAP'] }, TC = ['#3f8cff', '#2fae60', '#ffab2e', '#e5302a'];
+// una sola mappa per tutti i percorsi: con molte aperte iOS spegne la più vecchia, cioè quella di navigazione
+let trkM = null; const trkBox = document.createElement('div'); trkBox.style.height = '100%';
+const trkMap = () => trkM = trkM || (async () => {
+  await Promise.all([lib('js'), lib('css')]); const m = new maplibregl.Map({ container: trkBox, style: 'https://tiles.openfreemap.org/styles/liberty', center: [2.5, 46.5], zoom: 4.5, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true } }); m.touchZoomRotate.disableRotation();
+  try { await new Promise((ok, no) => { m.once('style.load', ok); setTimeout(() => no(new Error('controlla la connessione')), 20000); }); } catch (e) { m.remove(); throw e; }
+  m.addSource('t', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); const l = (id, color, width) => m.addLayer({ id, type: 'line', source: 't', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width } });
+  l('t0', '#fff', 8); l('t', ['get', 'c'], 5); m.ends = ['#2fae60', '#e5302a'].map(color => new maplibregl.Marker({ color }).setLngLat([0, 0]).addTo(m)); return m;
+})().catch(e => { trkM = null; trkBox.innerHTML = ''; throw e; });
 async function trail(rows, k) {
-  const [st, u] = TRK[k], seg = C.track(k === 'gLat' ? rows.map(r => r[1] === k ? [r[0], k, Math.abs(r[2])] : r) : rows, k, st), n = x => String(x).replace('.', ','), box = $('#trk'), note = $('#trl'); if (!seg.length) { note.textContent = 'Troppo pochi punti GPS in questo viaggio.'; return; }
+  const [st, u] = TRK[k], seg = C.track(k === 'gLat' ? rows.map(r => r[1] === k ? [r[0], k, Math.abs(r[2])] : r) : rows, k, st), n = x => String(x).replace('.', ','), box = $('#trk'), note = $('#trl'), v = ++view; if (!seg.length) { box.hidden = true; note.textContent = 'Troppo pochi punti GPS in questo viaggio.'; return; }
+  box.hidden = false; box.append(trkBox); note.textContent = 'Carico la mappa…';
   try {
-    await Promise.all([lib('js'), lib('css')]); box.hidden = false; box.innerHTML = ''; const b = new maplibregl.LngLatBounds(); seg.forEach(x => x.c.forEach(p => b.extend(p)));
-    const m = new maplibregl.Map({ container: box, style: 'https://tiles.openfreemap.org/styles/liberty', bounds: b, fitBoundsOptions: { padding: 30 }, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true } }); m.touchZoomRotate.disableRotation();
-    m.once('style.load', () => { m.addSource('t', { type: 'geojson', data: { type: 'FeatureCollection', features: seg.map(x => ({ type: 'Feature', properties: { c: x.i === null ? '#777' : TC[x.i] }, geometry: { type: 'LineString', coordinates: x.c } })) } });
-      m.addLayer({ id: 't0', type: 'line', source: 't', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } }); m.addLayer({ id: 't', type: 'line', source: 't', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 5 } }); });
-    const f = seg[0].c[0], z = seg[seg.length - 1].c; new maplibregl.Marker({ color: '#2fae60' }).setLngLat(f).addTo(m); new maplibregl.Marker({ color: '#e5302a' }).setLngLat(z[z.length - 1]).addTo(m);
+    const m = await trkMap(); if (v !== view) return; const b = new maplibregl.LngLatBounds(), z = seg[seg.length - 1].c; seg.forEach(x => x.c.forEach(p => b.extend(p)));
+    m.getSource('t').setData({ type: 'FeatureCollection', features: seg.map(x => ({ type: 'Feature', properties: { c: x.i === null ? '#777' : TC[x.i] }, geometry: { type: 'LineString', coordinates: x.c } })) });
+    m.resize(); m.fitBounds(b, { padding: 30, duration: 0 }); m.ends[0].setLngLat(seg[0].c[0]); m.ends[1].setLngLat(z[z.length - 1]);
     note.innerHTML = [`sotto ${n(st[0])}`, `da ${n(st[0])} a ${n(st[1])}`, `da ${n(st[1])} a ${n(st[2])}`, `oltre ${n(st[2])}`].map((x, i) => `<span class="sw" style="background:${TC[i]}"></span>${x}`).join(' ') + ' ' + u;
-  } catch (e) { box.hidden = true; note.textContent = 'Mappa non disponibile: ' + e.message; }
+  } catch (e) { if (v === view) { box.hidden = true; note.textContent = 'Mappa non disponibile: ' + e.message; } }
 }
 const PLOT = { alt: 20, spd: 20, hp: 40, rpm: 1000, load: 20, gLon: .4, gLat: .4, slope: 4, cool: 20, dpfIn: 100, turIn: 100, rail: 200, boost: .4, volt: 2 };
 async function openTrip(id) {
-  const l = await trips(), tr = l.find(x => x.id === id), raw = await rowsOf(id), box = $('#p-trip'); if (!tr) return drawTrips();
-  const X = C.expand(raw), rows = X.rows; if (!tr.sum.pulls && raw.length) { const q = X.sum; Object.assign(tr.sum, { pulls: q.pulls, brakes: q.brakes, start: q.start, st: q.st, ev: [...tr.sum.ev, ...q.ev.filter(e => /^(pull|brake)$/.test(e.type))].sort((a, b) => a.t - b.t) }); } // viaggi registrati prima di queste regole
-  const txt = C.report(tr, raw, l.filter(x => x.id < id && x.src !== 'demo')), s = tr.sum, name = 'giulia-' + new Date(id).toISOString().slice(0, 16).replace(/[:T]/g, '-'), file = new File([txt], name + '.txt', { type: 'text/plain' }), ks = Object.keys(PLOT).filter(k => rows.some(r => r[1] === k)), pos = rows.some(r => r[1] === 'pos');
+  const n = ++view, l = await trips(), tr = l.find(x => x.id === id), raw = await rowsOf(id), box = $('#p-trip'); if (n !== view) return; if (!tr) return drawTrips();
+  const live = T && T.id === id, rows = redo(tr, raw);
+  const txt = C.report(tr, raw, l.filter(x => x.id < id && x.src !== 'demo')), s = tr.sum, name = 'giulia-' + new Date(id - new Date(id).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/[:T]/g, '-'), file = new File([txt], name + '.txt', { type: 'text/plain' }), ks = Object.keys(PLOT).filter(k => rows.some(r => r[1] === k)), pos = rows.some(r => r[1] === 'pos');
   box.innerHTML = `<h2>${esc(C.when(id / 1000).replace(/:\d\d$/, ''))}</h2><p>${it((s.t1 - s.t0) / 60, 0)} minuti, ${it(s.km, 1)} km${tr.src === 'demo' ? '. Dati simulati' : ''}</p>${tr.lean ? '<p>Viaggio di oltre 30 giorni fa: resta il riassunto, senza grafico, percorso e CSV.</p>' : ''}
   <div class="row"><button class="go" id="share">Invia a Claude</button><button id="copy">Copia rapporto</button></div><p id="msg" role="status"></p><h2>Guida</h2><dl>${C.drive(s).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${ks.length ? `<h2>Grafico</h2><div class="row"><select id="tk" aria-label="Valore da mostrare">${ks.map(k => `<option value="${k}">${esc(C.META[k][0])}</option>`).join('')}</select></div><div class="plot" id="tp"></div><p id="tpi"></p>` : ''}${s.meteo && s.meteo.length ? `<p>Meteo: ${esc(s.meteo[0].text)}</p>` : ''}${pos ? '<h2>Percorso</h2><div class="row"><select id="tkm" aria-label="Colore del percorso"><option value="">Mostra la mappa per…</option>' + Object.keys(TRK).filter(k => rows.some(r => r[1] === k)).map(k => `<option value="${k}">${TRK[k][2]}</option>`).join('') + '</select><button id="gpx">Scarica GPX</button></div><div id="trk" hidden></div><p id="trl">Resta su questo telefono, salvo che tu scarichi il GPX. Aprendo la mappa, la zona è richiesta a OpenFreeMap.</p>' : ''}<h2>Eventi</h2>${evList(s.ev)}
-  <details><summary>Testo del rapporto</summary><pre>${esc(txt)}</pre></details><div class="row">${tr.lean ? '' : '<button id="csv">Scarica CSV</button>'}<button id="del">Elimina viaggio</button><button id="back">Tutti i viaggi</button></div>`;
+  <details><summary>Testo del rapporto</summary><pre>${esc(txt)}</pre></details><div class="row">${tr.lean ? '' : '<button id="csv">Scarica CSV</button>'}${live ? '' : '<button id="del">Elimina viaggio</button>'}<button id="back">Tutti i viaggi</button></div>`;
   if ($('#tp')) ($('#tk').onchange = () => {
     const k = $('#tk').value, [n, u] = C.META[k], pr = C.profile(rows, k), at = plot($('#tp'), pr.p, pr.unit, n, PLOT[k]), v = pr.p.map(x => x[1]); $('#tpi').textContent = `Da ${it(Math.min(...v), dec(k))} a ${it(Math.max(...v), dec(k))} ${u.replace(/\.$/, '')}. Tocca il grafico per leggere un punto.`;
     $('#tp').onpointermove = $('#tp').onpointerdown = at ? e => { const x = at(e); $('#tpi').textContent = `${it(x[0], 1)} ${pr.unit}: ${it(x[1], dec(k))} ${u}`; } : null;
   })();
-  const dl = (t, type, ext) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type })); a.download = name + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  const dl = (t, type, ext) => { const g = new File([t], name + ext, { type }); if (phone && navigator.canShare && navigator.canShare({ files: [g] })) return navigator.share({ files: [g] }).catch(() => { }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type })); a.download = name + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   if (pos) { $('#tkm').onchange = e => e.target.value && trail(rows, e.target.value); $('#gpx').onclick = () => dl(C.gpx(raw, name), 'application/gpx+xml', '.gpx'); }
   const msg = t => $('#msg').textContent = t, copy = () => navigator.clipboard.writeText(txt).then(() => msg('Rapporto copiato: incollalo in una chat di Claude.'), () => msg('Copia non permessa: apri "Testo del rapporto" e selezionalo.'));
   $('#copy').onclick = copy;
   $('#share').onclick = () => { if (!navigator.share) return copy(); const d = navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file] } : { text: txt }; navigator.share(d).catch(e => { if (e.name !== 'AbortError') copy(); }); };
   if (!tr.lean) $('#csv').onclick = () => dl('"SECONDS";"PID";"VALUE";"UNITS"\n' + raw.filter(r => C.META[r[1]]).map(r => `"${r[0]}";"${C.META[r[1]][0]}";"${r[2]}";"${C.META[r[1]][1]}"`).join('\n'), 'text/csv', '.csv');
-  let sure = false; $('#del').onclick = async e => { if (!sure) { sure = true; e.target.textContent = 'Conferma: elimina per sempre'; return; } await drop(id); drawTrips(); }; $('#back').onclick = drawTrips;
+  box.firstElementChild.tabIndex = -1; box.firstElementChild.focus({ preventScroll: true });
+  let sure = false; if (!live) $('#del').onclick = async e => { if (!sure) { sure = true; e.target.textContent = 'Conferma: elimina per sempre'; return; } await drop(id); drawTrips(); }; $('#back').onclick = drawTrips;
 }
 </script></body></html>
