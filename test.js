@@ -116,6 +116,7 @@ const run = async (single) => {
     assert(X.length === 2 && /ultima 160 km fa/.test(X[0]) && /dopo circa 290 km$/.test(X[1]), X.join('|'));
   }
   { const M = new C.Monitor(); [[-7.6, 40], [-5.7, 32], [-3.9, 42], [-1.9, 67], [.1, 85], [1.9, 98], [4.1, 111], [5.7, 119], [8, 115], [9.7, 112], [11.7, 114]].forEach(([t, v]) => { M.feed('load', t > -1 && t < 6 ? 99 : 60, 99.9 + t); M.feed('spd', v, 100 + t); }); M.end(); assert(M.pulls.length === 1 && M.pulls[0].to === 119, JSON.stringify(M.pulls)); } // log radi: una velocità ogni 2 s
+  for (const g of [.5, -.5]) assert.strictEqual(C.expand([[0, 'gLon', g], [1, 'spd', 50]]).sum.pulls.length, 0); // accelerazione prima di ogni velocità: nessun errore
   { const p = C.profile(Array.from({ length: 6000 }, (_, i) => [i, 'volt', i === 4001 ? 11.4 : i === 2001 ? 14.6 : 14.1]), 'volt').p.map(x => x[1]); assert(Math.min(...p) === 11.4 && Math.max(...p) === 14.6 && p.length < 700); }
   { // curve a S, salto isolato del GPS, avviamento dalla centralina, viaggio corto, accelerazione ancora aperta alla fine, mezzanotte, pezzo di risposta perso, marcia, DNA
     const M = new C.Monitor(); [.4, .4, -.4, -.4, .4, 0].forEach((g, t) => M.feed('gLat', g, t)); assert.deepStrictEqual(M.turns, { r: 2, l: 1 }); const T = new C.Turn(); let big = 0; for (let t = 0; t < 20; t++) big = Math.max(big, Math.abs(T.feed(t === 10 ? 130 : 90, 25, t) || 0)); assert(big < .01, big);

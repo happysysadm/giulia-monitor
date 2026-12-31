@@ -58,7 +58,7 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </style></head><body class="one">
 <h1>Giulia Monitor</h1>
 <div class="map" id="mg" hidden></div><div class="map" id="mw" hidden><div id="mm"></div><div id="eta" hidden><b></b><span></span></div></div>
-<form id="go" hidden><select id="fav" aria-label="Destinazioni salvate" hidden></select><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" enterkeyhint="go" required><button id="sub">Percorsi</button><a id="wz" class="btn" hidden>Apri in Waze</a><button type="button" id="mapr" aria-label="Ricentra le mappe" title="Ricentra">◎</button><button type="button" id="mapx" aria-label="Chiudi le mappe" title="Chiudi">✕</button><small id="gom" role="status"></small></form>
+<form id="go" hidden><select id="fav" aria-label="Destinazioni salvate"></select><input id="dest" type="search" placeholder="Dove vai?" aria-label="Destinazione" enterkeyhint="go" required><button id="sub">Percorsi</button><a id="wz" class="btn" hidden>Apri in Waze</a><button type="button" id="mapr" aria-label="Ricentra le mappe" title="Ricentra">◎</button><button type="button" id="mapx" aria-label="Chiudi le mappe" title="Chiudi">✕</button><small id="gom" role="status"></small></form>
 <main>
 <section id="p-auto"><div id="dials"><canvas role="img" aria-label="Quadro strumenti. Gli stessi valori sono scritti in Dati."></canvas>
   <div id="tft">
@@ -88,7 +88,7 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button id="mapb">Mappe</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button></nav>
-<script src="core.js?14"></script><script src="gauge.js?7"></script>
+<script src="core.js?15"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -97,7 +97,7 @@ const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].in
 
 const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '31/12 A'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '31/12 B'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = first => !T && !unsaved && !imp && !CP.on && !D && Date.now() - pick > 120000 && (first || !document.body.classList.contains('maps'));
 const fresher = async first => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm(first) && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -319,7 +319,7 @@ $('#go').onsubmit = async e => {
 // destinazioni salvate: stanno solo su questo telefono. I punti salvati sul posto restano. Arrivano da un link #preferiti=uno|due, che il browser non invia al sito.
 if (location.hash.startsWith('#preferiti=')) { try { const f = decodeURIComponent(location.hash.slice(11)).split('|').map(x => x.trim()).filter(Boolean), mine = favs().filter(x => x.a).map(x => [x.n, `${x.n}@${x.a},${x.o}`]); localStorage.setItem('fav', JSON.stringify([...f.map(x => (mine.find(y => y[0] === x) || [0, x])[1]), ...mine.filter(y => !f.some(x => x.split('@')[0] === y[0])).map(y => y[1])].slice(0, 12))); } catch (e) { } history.replaceState(null, '', location.pathname + '#mappe'); }
 function favDraw() {
-  const f = favs(), e = $('#fav'); e.hidden = !f.length; e.innerHTML = '<option value="">★</option>' + f.map(x => `<option>${esc(x.n)}</option>`).join('') + '<option value="+">Sono arrivato: salva questo punto</option>';
+  const f = favs(), e = $('#fav'); e.innerHTML = '<option value="">★</option>' + f.map(x => `<option>${esc(x.n)}</option>`).join('') + '<option value="+">Sono arrivato: salva questo punto</option>';
 }
 $('#fav').onchange = e => {
   const v = e.target.value; e.target.value = ''; if (!v) return;

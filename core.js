@@ -411,7 +411,7 @@ class Monitor {
       else if (d.first === d.last && v > d.last + 20) d.first = d.last = v; // primo valore a quadro appena acceso: non era vero
       else if (v < d.last - 1) { if (this.low !== undefined) { d.gaps.push({ t, km: d.last, at: this.km }); d.last = v; this.low = undefined; } else this.low = v; } else { this.low = undefined; d.last = v; }
     }
-    if (k === 'gLon') { this.pull(v, t); this.brake(v, t); }
+    if (k === 'gLon' && this.sp.length) { this.pull(v, t); this.brake(v, t); }
     if (k === 'alt') this.grade(v, t);
     if (k === 'gLat') { const a = Math.abs(v), d = a >= .2 ? v > 0 ? 'r' : 'l' : null, i = this.inTurn; if (i && (a < .12 || (d && d !== i))) { this.turns[i]++; this.inTurn = null; } if (d) this.inTurn = d; } // da destra a sinistra senza raddrizzare: sono due curve
     this.begin(k, v, t);
