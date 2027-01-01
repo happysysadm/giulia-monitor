@@ -90,13 +90,13 @@ for (const u in MODS) for (const d in MODS[u].l) META[MODS[u].l[d][0]] = [MODS[u
 for (const p in PIDS) for (const [k, n, u] of PIDS[p][1]) META[k] = [n, u];
 for (const d in ALFA) META[ALFA[d][0]] = [ALFA[d][1], ALFA[d][2], 1];
 META.boost = ['Turbo', 'bar']; META.hp = ['Potenza stimata', 'CV'];
-META.alt = ['Quota (GPS)', 'm s.l.m.']; META.gLon = ['g accelerazione/frenata', 'g']; META.gTot = ['g totale (telefono)', 'g']; META.gLat = ['g in curva (GPS, + a destra)', 'g']; META.slope = ['Pendenza (GPS)', '%']; META.gear = ['Marcia stimata', '']; META.dna = ['Modalità DNA', ''];
+META.alt = ['Quota (GPS)', 'm s.l.m.']; META.gLon = ['g accelerazione/frenata', 'g']; META.gTot = ['g totale (telefono)', 'g']; META.gLat = ['g in curva (GPS, + a destra)', 'g']; META.hit = ['Colpo sentito dal telefono', 'g']; META.slope = ['Pendenza (GPS)', '%']; META.gear = ['Marcia stimata', '']; META.dna = ['Modalità DNA', ''];
 // Dai messaggi che l'auto trasmette da sola e dal cambio: il 2 vuol dire "posizione letta in BACCAble, da verificare su quest'auto"
-for (const [k, n, u] of [['oilP', 'Pressione olio', 'bar'], ['oilN', 'Livello olio (codice grezzo)', ''], ['oilMin', 'Olio al minimo', ''], ['oilLow', 'Spia pressione olio', ''], ['regM', 'Tipo di rigenerazione', ''], ['fapD', 'Spia FAP sporco', ''], ['soc', 'Carica batteria', '%'], ['amp', 'Corrente batteria', 'A'], ['acc', 'ACC', ''], ['wdw', 'Lunotto termico', ''], ['ac', 'Compressore clima', ''], ['doors', 'Porte e cofano', ''], ['zfT', 'Temperatura cambio', '°C'], ['brk', 'Pedale freno', ''], ['gearR', 'Marcia letta', ''], ['man', 'Cambio', ''], ['nm', 'Coppia motore', 'Nm'], ['bst', 'Turbo letto', 'bar'], ['pbr', 'Pressione freno (codice grezzo)', ''], ['gx', 'g avanti/indietro (auto)', 'g'], ['gy', 'g laterale (auto)', 'g'], ['steer', 'Angolo sterzo', '°'], ['turb', 'Giri in ingresso al cambio', 'rpm'], ['epb', 'Freno a mano', '']]) META[k] = [n, u, 2];
+for (const [k, n, u] of [['oilP', 'Pressione olio', 'bar'], ['oilN', 'Livello olio (codice grezzo)', ''], ['oilMin', 'Olio al minimo', ''], ['oilLow', 'Spia pressione olio', ''], ['regM', 'Tipo di rigenerazione', ''], ['fapD', 'Spia FAP sporco', ''], ['soc', 'Carica batteria', '%'], ['amp', 'Corrente batteria', 'A'], ['acc', 'ACC', ''], ['wdw', 'Lunotto termico', ''], ['ac', 'Compressore clima', ''], ['doors', 'Porte e cofano', ''], ['zfT', 'Temperatura cambio', '°C'], ['brk', 'Pedale freno', ''], ['gearR', 'Marcia letta', ''], ['man', 'Cambio', ''], ['nm', 'Coppia motore', 'Nm'], ['bst', 'Turbo letto', 'bar'], ['pbr', 'Pressione freno (codice grezzo)', ''], ['accB', "Frenata chiesta dall'auto (bit da verificare)", ''], ['gx', 'g avanti/indietro (auto)', 'g'], ['gy', 'g laterale (auto)', 'g'], ['steer', 'Angolo sterzo', '°'], ['turb', 'Giri in ingresso al cambio', 'rpm'], ['epb', 'Freno a mano', '']]) META[k] = [n, u, 2];
 const ACC = ['spento', 'pronto', 'in uso', 'in uso, frena', 'in uso, acceleri tu', 'annullato', 'in uso', 'in uso, acceleri tu'], DOORS = ['portiera guida', 'portiera passeggero', 'portiera dietro a sinistra', 'portiera dietro a destra', 'baule', 'cofano'], REG = ['nessuna', 'FAP, bassa', 'FAP, alta', 'NSC, ossidi di azoto', 'NSC, zolfo', 'SCR, riscaldamento', 'nessuna', 'non nota'];
-const WORD = { acc: v => ACC[v], regM: v => REG[v], doors: v => DOORS.filter((_, i) => v >> i & 1).join(', ') || 'chiuse', brk: v => v ? 'premuto' : 'rilasciato', man: v => v ? 'manuale' : 'automatico', epb: v => v ? 'tirato' : 'rilasciato', gearR: v => v === -2 ? 'P' : v === -1 ? 'R' : v === 0 ? 'N' : String(v) }; for (const k of ['wdw', 'ac', 'fapD', 'oilLow', 'oilMin']) WORD[k] = v => v ? 'sì' : 'no';
+const WORD = { acc: v => ACC[v], regM: v => REG[v], doors: v => DOORS.filter((_, i) => v >> i & 1).join(', ') || 'chiuse', brk: v => v ? 'premuto' : 'rilasciato', man: v => v ? 'manuale' : 'automatico', epb: v => v ? 'tirato' : 'rilasciato', gearR: v => v === -2 ? 'P' : v === -1 ? 'R' : v === 0 ? 'N' : String(v) }; for (const k of ['wdw', 'ac', 'fapD', 'oilLow', 'oilMin', 'accB']) WORD[k] = v => v ? 'sì' : 'no';
 const DNA = ['n (Natural)', 'd (Dynamic)', 'a (Advanced Efficiency)', 'Race'];
-const PHONE = ['alt', 'gTot', 'gLat', 'slope'], DERIVED = ['boost', 'hp', 'gLon', 'slope', 'gear']; // non sono letture dell'auto
+const PHONE = ['hit', 'alt', 'gTot', 'gLat', 'slope'], DERIVED = ['boost', 'hp', 'gLon', 'slope', 'gear']; // non sono letture dell'auto
 // Giri/min per ogni km/h dalla 1ª all'8ª: rapporti ZF 8HP, scala misurata su 10.000 letture di quest'auto (8ª 13,80, 7ª 17,72, 6ª 21,55)
 const RATIO = [5, 3.2, 2.143, 1.72, 1.314, 1, .822, .64].map(x => x * 21.56);
 
@@ -108,7 +108,7 @@ const MED = Object.keys(PIDS).filter(p => !FAST.includes(p) && !SLOW.includes(p)
 const ALARM = ['05', '5C', '42', '7C']; // liquido, olio, tensione, FAP
 
 // Lista chiusa: tutto ciò che non legge viene rifiutato prima di arrivare all'auto.
-const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|01(?:[0-9A-F]{2}){1,6}[1-9A-F]?|02[0-9A-F]{2}00|03|07|0A|ATTP6|ATCSM1|ATCAF[01]|ATH1|ATCRA(?:0FA|0FB|0FE|0DE|107|1F7|256|192|2EF|384|4B2|5AE|73C|41A|4B1)|ATMA|ATSH18DA(?:01|18|1F|2A|40|60|C7)F1|ATCRA18DAF1(?:01|18|1F|2A|40|60|C7)|19020D|22(?:0518|0540|04FE|1004|1005|1009|0101|2807|31D[0-3]|40B[1-4]))$/;
+const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|01(?:[0-9A-F]{2}){1,6}[1-9A-F]?|02[0-9A-F]{2}00|03|07|0A|ATTP6|ATCSM1|ATCAF[01]|ATH1|ATCRA(?:0FA|0FB|101|0FE|0DE|107|1F7|256|192|2EF|384|4B2|5AE|73C|41A|4B1)|ATMA|ATSH18DA(?:01|18|1F|2A|40|60|C7)F1|ATCRA18DAF1(?:01|18|1F|2A|40|60|C7)|19020D|22(?:0518|0540|04FE|1004|1005|1009|0101|2807|31D[0-3]|40B[1-4]))$/;
 const allowed = c => READ_ONLY.test(c) || (/^22[0-9A-F]{4}1?$/.test(c) && c.slice(2, 6) in ALFA); // la cifra in coda è il numero di risposte da attendere
 
 // Altre centraline raggiungibili dai piedini 6 e 14: indirizzi letti nel codice di BACCAble e serverkuznetsov-afk/alfa-giulia-can-ids. ABS, airbag, clima e parcheggio sono su altri piedini.
@@ -176,6 +176,7 @@ const BUS = {
   '0FA': { min: 8, ms: 400, good: signed, f: l => ({ brk: l[0][0] >> 3 & 1 }) },
   '2EF': { min: 5, ms: 600, good: b => b[0] >> 4 < 11 || b[0] >> 4 === 15, f: l => ({ gearR: [0, 1, 2, 3, 4, 5, 6, -1, 7, 8, 8][l[0][0] >> 4] ?? -2, bst: ((l[0][3] & 127) << 1 | l[0][4] >> 7) * .015 }) },
   '0FB': { min: 8, ms: 400, good: b => signed(b) && torque(b) < 900, f: l => ({ nm: torque(l[0]) }) },
+  '101': { min: 8, ms: 400, good: signed, f: l => ({ accB: l[0][0] >> 5 & 1 }) },
   '107': { min: 8, ms: 400, good: signed, f: l => ({ pbr: l[0][0] }) },
   '0FE': { min: 8, ms: 400, good: signed, f: l => ({ gx: ((l[0][0] << 4 | l[0][1] >> 4) - 2048) * .02 / 9.80665, gy: ((l[0][1] & 15) << 8 | l[0][2]) * .02 / 9.80665 - 2048 * .02 / 9.80665 }) }, // scala ricavata dalla velocità nelle registrazioni (r 0,97)
   '0DE': { min: 6, ms: 400, good: signed, f: l => ({ steer: w(l[0], 0) * .1 - 720 }) },
@@ -188,7 +189,7 @@ const BUS = {
   '41A': { min: 6, ms: 1200, good: b => (b[1] & 127) > 0 && (b[1] & 127) <= 100, f: l => ({ soc: l[0][1] & 127, amp: (l[0][4] << 4 | l[0][5] >> 4) / 10 - 250 }) },
   '4B1': { min: 5, ms: 2400, need: 2, calm: v => !v.doors, f: l => ({ wdw: l[0][1] >> 3 & 1, ac: l[0][4] >> 5 & 1, doors: l.reduce((a, b) => a & (b[0] & 1 | (b[1] >> 7 & 1) << 1 | (b[1] >> 6 & 1) << 2 | (b[1] >> 5 & 1) << 3 | (b[1] >> 4 & 1) << 4 | (b[0] >> 4 & 1) << 5), 63) }) },
 };
-const FLASH = ['0FE', '107', '0DE', '1F7', '256']; // a ogni giro anche uno di questi, brevi
+const FLASH = ['0FE', '107', '0DE', '1F7', '256', '101']; // a ogni giro anche uno di questi, brevi
 const TURN = ['5AE', '73C', '41A', '5AE', '73C', '4B1']; // a ogni giro DNA, olio e uno di questi
 // { ok: si può smettere di ascoltare, v: valori o null, n: messaggi interi sentiti }
 function heard(id, raw) {
@@ -477,6 +478,7 @@ class Session {
       if (this.job) { const j = this.job; this.job = null; await j(this); this.ta = now(); } // controllo chiesto dal guidatore, da fermo
       if (now() - this.earT > (this.cranked ? 6e4 : 6e5)) this.again0();
       if (this.load >= 90 && this.rpm > 1800 && this.io.listen && this.wide && this.hears('0FB') && !(now() - this.tFull < 60000)) { this.tFull = now(); await this.dna(['0FB', '2EF']); this.ta = now(); } // coppia e turbo contano sotto sforzo: due messaggi al volo, al massimo uno scatto al minuto
+      if (this.on.hard && this.on.hard() && this.io.listen && this.wide && this.hears('107') && this.hears('0FA') && !(now() - this.tHard < 1000)) { await this.dna(['0FA', '107', '101']); this.tHard = this.ta = now(); } // frenata forte: chi frena, il piede o l'auto?
       if (!busy && this.n > 2 && this.io.listen && this.wide && this.ears && now() - tDna > (this.on.still && this.on.still() ? 1e4 : 2e4)) { tDna = now(); await this.dna(); this.ta = now(); }
       this.n++; this.on.cycle && this.on.cycle(this.n);
       if (!this.fast.length || now() - this.ta > 6000) throw new Error("L'auto non risponde");
@@ -565,8 +567,25 @@ class Monitor {
       if (this.hold('lowV', on && v < 12.2, v > 12.8, t, 60) === 'on') this.event(t, 'volt', 2, `Tensione bassa a motore acceso: ${f(v, 1)} V`, 'Attenzione. La batteria non si sta caricando.');
       if (this.hold('highV', v > 15.6, v < 15.2, t, 10) === 'on') this.event(t, 'volt', 2, `Tensione alta: ${f(v, 1)} V`, 'Attenzione. Tensione troppo alta.');
     }
-    this.car2(k, v, t, f);
+    this.car2(k, v, t, f); this.bang(k, v, t, f);
     if (k === 'load' && this.hold('full', v >= 95 && (this.v.spd || 0) > 100, v < 70, t, 15) === 'on') this.event(t, 'full', 0, `Pieno carico prolungato a ${f(this.v.spd)} km/h`);
+  }
+  // Frenata forte in corso, dalla velocità o dal telefono
+  hard(t) { return t - this.at.gLon < 1.5 && (this.v.gLon <= -.4 || (this.v.gLon <= -.2 && this.v.gTot >= .5 && t - this.at.gTot < 1 && this.v.spd > 10)); }
+  // Possibile urto: un colpo sentito dal telefono più una perdita di velocità che i freni non possono dare, oppure il collegamento che muore subito dopo. Il colpo da solo può essere una buca o il telefono che cade.
+  bang(k, v, t, f) {
+    const q = this.bg = this.bg || {}, hit = (text) => { q.b = q.j = null; if (t - q.t < 30) return; q.t = t; this.event(t, 'crash', 2, 'Possibile urto: ' + text, 'Possibile urto registrato.'); };
+    if (k === 'hit' && q.l && t - q.l[0] < 4 && !(q.b && q.b.g >= v)) { const p = this.sp.filter(x => t - x[0] < 1).reduce((a, x) => x[1] >= a[1] ? x : a, q.l); q.b = { t, g: v, t0: p[0], v0: p[1] }; } // il colpo arriva 0,3 s dopo: conta la velocità di prima
+    if (k === 'spd') {
+      const l = q.l, j = q.j; q.l = [t, v]; q.j = null;
+      if (j) { if (v <= j.to + 5) return hit(`da ${f(j.from)} a ${f(j.to)} km/h in ${f(j.s, 1)} s, più di quanto possano fare i freni${q.b ? `, con un colpo di ${f(q.b.g, 1)} g` : ''}`); }
+      else if (l && t - l[0] < 2 && l[1] - v >= 20 && (l[1] - v) / (t - l[0]) / 35.3 >= 1.5) q.j = { from: l[1], to: v, s: t - l[0] };
+    }
+    const c = q.b, [lt, lv] = q.l || []; if (c && c.v0 > 10 && lt > c.t0 && lt - c.t <= 3 && c.v0 - lv >= 10 && (c.v0 - lv) / Math.max(.4, lt - c.t0) / 35.3 >= 1.1) return hit(`colpo di ${f(c.g, 1)} g e velocità da ${f(c.v0)} a ${f(lv)} km/h`);
+    const b = q.b; if (!b || t - b.t <= 3) return;
+    if (b.v0 > 10 && b.g >= 4 && q.l[0] <= b.t + 1) { if (t - b.t > 8) hit(`colpo di ${f(b.g, 1)} g a ${f(b.v0)} km/h, poi l'auto non ha più risposto`); return; }
+    q.b = null; if (b.g < (b.v0 ? 4 : 3) || t - q.h < 60) return; q.h = t;
+    this.event(b.t, 'hit', 0, b.v0 ? `Colpo di ${f(b.g, 1)} g a ${f(b.v0)} km/h, ${this.stop ? 'durante una frenata: telefono spostato, buca o urto lieve' : 'senza rallentamento brusco: buca, dosso o telefono urtato'}` : `Colpo di ${f(b.g, 1)} g da fermo: telefono mosso, portiera o urto`);
   }
   // Valori dai messaggi dell'auto. Gli allarmi valgono solo dopo aver visto almeno una volta il valore normale: se la posizione fosse sbagliata, meglio zitti.
   car2(k, v, t, f) {
@@ -575,6 +594,7 @@ class Monitor {
     if (k === 'tRR' && !q.tyre) for (const [a, b, n] of [['tFL', 'tFR', 'davanti'], ['tRL', 'tRR', 'dietro']]) if (t - this.at[a] < 60 && t - this.at[b] < 60 && Math.abs(this.v[a] - this.v[b]) >= .4) { // confronto sullo stesso asse: vale anche se lo zero dei sensori fosse diverso
       q.tyre = true; const s = this.v[a] < this.v[b] ? 'sinistra' : 'destra'; this.event(t, 'tyre', 1, `Gomma ${n} a ${s} più bassa dell'altra di ${f(Math.abs(this.v[a] - this.v[b]), 1)} bar`, `Attenzione. La gomma ${n} a ${s} è più sgonfia dell'altra.`);
     }
+    if (k === 'pbr' && this.stop && t - this.at.brk < 2) this.stop.look.push([this.v.brk, v]);
     if (k === 'man' && v !== q.man) { if (q.man !== undefined || v) this.event(t, 'man', 0, 'Cambio in ' + WORD.man(v)); q.man = v; }
     if (k === 'oilP' && v >= .8) q.okP = true; if (k === 'oilLow' && !v) q.okL = true;
     if ((k === 'oilP' && v < .5 && q.okP) || (k === 'oilLow' && v && q.okL)) q.low = { t, car: k === 'oilLow' };
@@ -625,8 +645,10 @@ class Monitor {
   }
   brake(g, t) {
     const f = (x, d = 0) => x.toFixed(d).replace('.', ','); let p = this.stop;
-    if (p && (t - p.last > 4 || g > -.1)) { this.stop = null; if (p.g <= -.4) { const o = { t: p.t, from: p.v0, to: p.v1, g: -p.g }; this.brakes.push(o); this.event(p.t, 'brake', 0, `Frenata forte: da ${f(o.from)} a ${f(o.to)} km/h, ${f(o.g, 2)} g`); } p = null; }
-    if (!p) { if (g > -.25) return; p = this.stop = { t: this.sp[0][0], v0: this.sp[0][1], g: 0 }; }
+    if (p && (t - p.last > 4 || g > -.1)) { this.stop = null; if (p.g <= -.4) { const o = { t: p.t, from: p.v0, to: p.v1, g: -p.g }; this.brakes.push(o); // Se i freni hanno pressione e il pedale è libero, frena l'auto: ACC o frenata automatica d'emergenza. Nelle registrazioni succede anche per meno di un secondo quando si lascia il pedale: resta "probabile".
+        o.solo = p.look.some(x => !x[0] && x[1] >= 15); o.foot = p.look.some(x => x[0]); const sos = o.g >= .6, acc = p.acc ? 'ACC in uso' : 'ACC non risultava in uso';
+        this.event(p.t, 'brake', sos || o.solo ? 1 : 0, `${sos ? "Frenata d'emergenza" : 'Frenata forte'}: da ${f(o.from)} a ${f(o.to)} km/h, ${f(o.g, 2)} g` + (o.solo ? `. Probabile frenata automatica: freni in pressione ${o.foot ? 'anche ' : ''}senza pedale premuto (${acc})` : o.foot ? '. Pedale del freno premuto' : ''), o.solo ? "L'auto ha frenato da sola. L'ho registrato." : undefined); } p = null; }
+    if (!p) { if (g > -.25) return; p = this.stop = { t: this.sp[0][0], v0: this.sp[0][1], g: 0, look: [], acc: this.q && this.q.acc }; }
     p.last = t; p.v1 = this.v.spd; p.g = Math.min(p.g, g);
   }
   // Rigenerazione senza la fine: motore spento, oppure fine non vista dall'app (lost dice perché)
@@ -674,7 +696,7 @@ class Monitor {
   summary() { return { t0: this.t0, t1: this.t1, n: this.n, km: this.km, st: this.st, ev: [...this.ev].sort((a, b) => a.t - b.t), regens: this.regens, pulls: this.pulls, brakes: this.brakes, turns: this.turns, sails: this.sails, start: this.start, dpf: this.dpf || null, codes: this.last || null, freeze: this.fz || null, up: this.up, meteo: this.meteo, missing: this.missing || [], alfa: this.alfa || null, units: this.units || null, load: this.load || null }; }
 }
 
-const RULES = 2; // aumentare quando cambiano le regole di guida: i viaggi salvati si ricalcolano da soli
+const RULES = 3; // aumentare quando cambiano le regole di guida: i viaggi salvati si ricalcolano da soli
 // Rilegge le misure salvate: aggiunge i valori ricavati (turbo, CV, g, pendenza), che non occupano memoria, e rifà il riassunto con le regole di oggi.
 function expand(rows) {
   const out = []; class Tap extends Monitor { feed(k, v, t) { if (Number.isFinite(v)) out.push([t, k, v]); super.feed(k, v, t); } }
@@ -701,7 +723,8 @@ function drive(s) {
   if (x.spd) o.push(['Velocità massima', f(x.spd.max) + ' km/h']); if (x.hp) o.push(['Potenza massima stimata', f(x.hp.max) + ' CV']);
   if (x.gLon) o.push(['Accelerazione massima', f(Math.max(0, x.gLon.max), 2) + ' g'], ['Frenata massima', f(Math.max(0, -x.gLon.min), 2) + ' g']);
   if (a) o.push(['In curva, massimo', `${f(a, 2)} g, come una piega di ${f(lean(a))}°`]); if (a && s.turns) o.push(['Curve decise', `${s.turns.r} a destra, ${s.turns.l} a sinistra`]);
-  if (x.slope) o.push(['Pendenza', `da ${f(x.slope.min, 1)} a ${f(x.slope.max, 1)}%`]); if (s.pulls) o.push(['Accelerazioni forti', '' + s.pulls.length], ['Frenate forti', '' + s.brakes.length]);
+  if (x.slope) o.push(['Pendenza', `da ${f(x.slope.min, 1)} a ${f(x.slope.max, 1)}%`]); if (s.pulls) o.push(['Accelerazioni forti', '' + s.pulls.length], ['Frenate forti', '' + s.brakes.length], ["Frenate d'emergenza (oltre 0,6 g)", '' + s.brakes.filter(b => b.g >= .6).length], ["Frenate probabilmente fatte dall'auto", '' + s.brakes.filter(b => b.solo).length]);
+  if (s.ev) o.push(['Possibili urti', '' + s.ev.filter(e => e.type === 'crash').length]);
   if (s.sails && x.spd && x.spd.max > 65) for (const d of s.sails.length ? [...new Set(s.sails.map(q => q.dna))] : [undefined]) { // uno per modalità DNA
     const l = s.sails.filter(q => q.dna === d), n = k => l.reduce((a, q) => a + q[k], 0), w = n('s'); o.push(['Veleggio' + (d === undefined ? '' : d === null ? ', DNA non letto' : ', DNA ' + DNA[d]), l.length ? `${l.length} volt${l.length > 1 ? 'e' : 'a'}, ${w < 90 ? f(w) + ' s' : f(w / 60, 1) + ' min'}, ${f(n('km'), 1)} km` : 'mai, sopra i 65 km/h']);
   }
@@ -859,7 +882,7 @@ class FakeCar {
     this.log.push(c); this.t += .06 * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : 60 / this.speed * Math.min(this.speed, 4)));
     return this.reply(c) + '\r>';
   }
-  async listen(ok) { const b = [8, 1 | (this.t % 120 > 60 ? 8 : 0), 0x76, 0x88, 0, 4, 7]; const id = (this.cra || '').slice(5), w = ['0FA', '0FB', '107', '0FE', '0DE', '1F7', '2EF', '192'].includes(id) ? .05 : .5; this.t += w * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : w * 1000 / this.speed)); if (BUS[id]) { const v = Math.round(Math.min(95, 20 + this.t)) + 40, m = id + { '4B2': 'A048' + hx(v >> 2) + hx((v & 3) << 6) + '00', '5AE': '00000000' + '00' + (this.t > 40 && this.t < 85 ? '08' : '00') + '0000', '73C': '00000000000000' + (this.t > 30 && this.t < 90 ? '20' : '10'), '41A': '00D200009CE00000', '0FB': seal([0, 0, (500 + this.nm()) >> 4 & 127, (500 + this.nm() & 15) << 4, 0, 0, 0]), '107': seal([0, 0, 0, 0, 0, 0, 0]), '0FE': seal([0x80, 0x08, 0, 0x80, 0, 0, 0]), '0DE': seal([0x1C, 0x20, 0, 0, 0]), '1F7': seal([0, 0, 0, 0, 6, 0, 0]), '256': '2000000000000000', '0FA': seal([this.t % 60 > 40 ? 0x8C : 0x80, 0, 0, 0, 0, 0, 0]), '2EF': (this.t > 20 ? '4F' : 'FF') + '0000' + hx(this.nm() >> 3 & 127) + '00000000', '192': seal([this.t > 60 && this.t < 120 ? 0xC1 : 0x41, 0, 0, 0]), '4B1': '00' + (this.t < 60 ? '08' : '00') + '000020000000' }[id] + '\r'; return m + m + m + '>'; } const x = '384' + [...b, crc8(b)].map(hx).join('') + '\r'; return ok(x) ? x + '>' : '>'; }
+  async listen(ok) { const b = [8, 1 | (this.t % 120 > 60 ? 8 : 0), 0x76, 0x88, 0, 4, 7]; const id = (this.cra || '').slice(5), w = ['0FA', '0FB', '101', '107', '0FE', '0DE', '1F7', '2EF', '192'].includes(id) ? .05 : .5; this.t += w * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : w * 1000 / this.speed)); if (BUS[id]) { const v = Math.round(Math.min(95, 20 + this.t)) + 40, m = id + { '4B2': 'A048' + hx(v >> 2) + hx((v & 3) << 6) + '00', '5AE': '00000000' + '00' + (this.t > 40 && this.t < 85 ? '08' : '00') + '0000', '73C': '00000000000000' + (this.t > 30 && this.t < 90 ? '20' : '10'), '41A': '00D200009CE00000', '101': seal([0, 0, 0, 0, 0, 0, 0]), '0FB': seal([0, 0, (500 + this.nm()) >> 4 & 127, (500 + this.nm() & 15) << 4, 0, 0, 0]), '107': seal([0, 0, 0, 0, 0, 0, 0]), '0FE': seal([0x80, 0x08, 0, 0x80, 0, 0, 0]), '0DE': seal([0x1C, 0x20, 0, 0, 0]), '1F7': seal([0, 0, 0, 0, 6, 0, 0]), '256': '2000000000000000', '0FA': seal([this.t % 60 > 40 ? 0x8C : 0x80, 0, 0, 0, 0, 0, 0]), '2EF': (this.t > 20 ? '4F' : 'FF') + '0000' + hx(this.nm() >> 3 & 127) + '00000000', '192': seal([this.t > 60 && this.t < 120 ? 0xC1 : 0x41, 0, 0, 0]), '4B1': '00' + (this.t < 60 ? '08' : '00') + '000020000000' }[id] + '\r'; return m + m + m + '>'; } const x = '384' + [...b, crc8(b)].map(hx).join('') + '\r'; return ok(x) ? x + '>' : '>'; }
   reply(c) {
     if (c === '19020D') return /40F1$/.test(this.head) ? '00B\r0:59027F904813\r1:09D12387010000\r' : /(18|60)F1$/.test(this.head) ? '59027F\r' : 'NO DATA\r'; if (c === '2204FE') return '6204FE7D\r'; if (/^22.*C7F1$/.test(c + this.head)) { const i = +c.slice(5) || 0; return c.startsWith('2231D') ? '62' + c.slice(2) + '09' + hx(0x60 + i * 8) + '\r' : '62' + c.slice(2) + '01020304' + hx(70 + i) + '\r'; } if (c === '220101') return '620101030D40\r'; if (c === '222807') return '62280700C8\r'; if (c === '221009') return '6210090050\r'; if (c === '221004') return '6210048D\r'; if (c === '221005') return 'NO DATA\r'; if (c.startsWith('ATSH')) this.head = c; if (c.startsWith('ATCRA')) this.cra = c;
     if (/^(01|22)/.test(c) && c.length % 2) c = c.slice(0, -1); // cifra in coda: numero di risposte
