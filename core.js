@@ -85,14 +85,31 @@ const MED = Object.keys(PIDS).filter(p => !FAST.includes(p) && !SLOW.includes(p)
 const ALARM = ['05', '5C', '42', '7C']; // liquido, olio, tensione, FAP
 
 // Lista chiusa: tutto ciò che non legge viene rifiutato prima di arrivare all'auto.
-const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|01(?:[0-9A-F]{2}){1,6}[1-9A-F]?|02[0-9A-F]{2}00|03|07|0A|ATTP6|ATCSM1|ATCAF[01]|ATH1|ATCRA384|ATMA|ATSH18DA(?:01|18|1F|2A|40|60)F1|ATCRA18DAF1(?:01|18|1F|2A|40|60)|19020D|22(?:0518|0540|1005))$/;
+const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|01(?:[0-9A-F]{2}){1,6}[1-9A-F]?|02[0-9A-F]{2}00|03|07|0A|ATTP6|ATCSM1|ATCAF[01]|ATH1|ATCRA384|ATCRA4B2|ATMA|ATSH18DA(?:01|18|1F|2A|40|60)F1|ATCRA18DAF1(?:01|18|1F|2A|40|60)|19020D|22(?:0518|0540|1005))$/;
 const allowed = c => READ_ONLY.test(c) || (/^22[0-9A-F]{4}1?$/.test(c) && c.slice(2, 6) in ALFA); // la cifra in coda è il numero di risposte da attendere
 
 // Altre centraline raggiungibili dai piedini 6 e 14: indirizzi letti nel codice di BACCAble e serverkuznetsov-afk/alfa-giulia-can-ids. ABS, airbag, clima e parcheggio sono su altri piedini.
 const UNITS = { 40: 'Carrozzeria', 18: 'Cambio', 60: 'Quadro strumenti', '2A': 'Radar', '1F': 'Leva del cambio' };
 const NAMES = { B1048: 'relè del lunotto termico', U1710: 'clima che non risponde', U1724: 'sensori di parcheggio che non rispondono', U1726: 'airbag che non risponde', U1706: 'freni che non rispondono', U1757: 'radar che non risponde' }; // dalla Fiat 500X: da confermare sulla Giulia
-const KIND = { 11: 'corto a massa', 12: 'corto al positivo', 13: 'circuito aperto', 15: 'corto al positivo o circuito aperto', 64: 'segnale non plausibile', 86: 'segnale non valido', 87: 'messaggio mancante' };
+const KIND = { 11: 'corto a massa', 12: 'corto al positivo', 13: 'circuito aperto', 14: 'corto a massa o circuito aperto', 15: 'corto al positivo o circuito aperto', 64: 'segnale non plausibile', 86: 'segnale non valido', 87: 'messaggio mancante' };
 const unitText = x => x.ok ? x.l.map(([c, s]) => { const n = NAMES[c.slice(0, 5)], k = KIND[c.slice(6)]; return `${c}${n ? `, ${n} (nome dalla Fiat 500X, da confermare)` : ''}${k ? ', ' + k : ''}: ${s & 1 ? 'presente ora' : s & 8 ? 'confermato, non presente ora' : 'in attesa'}`; }) : [`non risponde${x.raw ? ` (${x.raw})` : ''}`];
+// Codici in parole, per la voce e per la pagina Errori. Vale la prima riga che combacia; per i codici non in elenco si dice solo la zona.
+const HUMAN = [[/^P061A/, 'Il controllo interno della coppia motore ha trovato un valore anomalo.'], [/^P030[1-8]/, x => `Il cilindro ${x[4]} non brucia bene il gasolio: mancate accensioni.`], [/^P0300/, 'Il motore perde colpi: mancate accensioni in più cilindri.'], [/^P02(0[1-4]|6[1-9]|7[0-2])|^P0200/, x => /^P020[1-4]/.test(x) ? `Problema all'iniettore ${x[4]}.` : 'Problema a un iniettore.'],
+  [/^P052[0-4]/, "Problema alla pressione dell'olio. Fermati appena puoi e controlla il livello."], [/^P019[5-9]/, "Problema al sensore di temperatura dell'olio."], [/^P0217/, 'Motore surriscaldato. Fermati appena puoi.'], [/^P008[78]|^P019[0-4]|^P109[0-9]/, 'Pressione del gasolio non regolare.'], [/^P010[0-4]/, "Problema al misuratore dell'aria aspirata."],
+  [/^P0234/, 'Il turbo spinge troppo.'], [/^P0299/, 'Il turbo spinge troppo poco.'], [/^P004[5-9]|^P256[2-5]|^P2263|^P023[5-8]/, 'Problema al turbo o al suo comando.'], [/^P011[5-9]|^P012[58]/, 'Problema alla temperatura del liquido o al termostato.'], [/^P033[5-9]/, 'Problema al sensore dei giri motore.'], [/^P034[0-9]/, "Problema al sensore dell'albero a camme."],
+  [/^P038[0-4]|^P067[0-9]/, 'Problema alle candelette: la partenza a freddo può essere difficile.'], [/^P040[0-9]/, 'Problema alla valvola EGR, che ricircola i gas di scarico.'], [/^P2002|^P244[AB]|^P245[2-9]|^P246[3]/, 'Problema al filtro antiparticolato: può essere intasato.'], [/^P054[4-6]|^P203[1-3]|^P208[0-4]/, 'Problema a un sensore di temperatura dello scarico.'], [/^P042[01]/, 'Il catalizzatore lavora male.'],
+  [/^P056[0-3]/, 'Problema alla tensione della batteria o alla ricarica.'], [/^P212[0-9]|^P213[0-9]|^P2140/, "Problema al pedale dell'acceleratore."], [/^P060/, 'Problema interno alla centralina motore.'], [/^P07|^P08/, 'Problema al cambio automatico.'],
+  [/^B1048/, 'Probabile guasto elettrico al lunotto termico.'], [/^U1710/, 'Il climatizzatore non comunica con il resto dell\'auto.'], [/^U1724/, 'I sensori di parcheggio non comunicano.'], [/^U1726/, "L'airbag non comunica con il resto dell'auto."], [/^U1706/, "I freni non comunicano con il resto dell'auto."], [/^U1757/, 'Il radar non comunica.'],
+  [/^U/, 'Due centraline non comunicano bene tra loro.'], [/^B/, "Guasto nell'elettronica della carrozzeria. Il codice è nella pagina Errori."], [/^C/, 'Guasto nella parte freni, sterzo o radar. Il codice è nella pagina Errori.'], [/^P/, 'Guasto al motore o al cambio che non so tradurre. Il codice è nella pagina Errori.']]; // B1048 e U17xx: nomi dalla Fiat 500X
+const human = x => { const q = HUMAN.find(y => y[0].test(x)); return !q ? 'Codice sconosciuto.' : typeof q[1] === 'function' ? q[1](x) : q[1]; };
+// Una frase a fine viaggio: km, tempo, rigenerazioni, anomalie
+function recap(s) {
+  const min = Math.round((s.t1 - s.t0) / 60), h = Math.floor(min / 60), n = (x, a, b) => `${x === 1 ? a : x + ' ' + b}`, done = s.regens.filter(g => !g.cut && !g.lost).length, cut = s.regens.length - done, bad = s.ev.filter(e => e.sev === 2).length;
+  return `Viaggio finito: ${n(Math.round(s.km), 'un chilometro', 'chilometri')} in ${[h && n(h, "un'ora", 'ore'), (min % 60 || !h) && n(min % 60, 'un minuto', 'minuti')].filter(Boolean).join(' e ')}. ${done ? n(done, 'Una rigenerazione completata', 'rigenerazioni completate') + '. ' : ''}${cut ? n(cut, 'Una rigenerazione non completata', 'rigenerazioni non completate') + '. ' : ''}${bad ? n(bad, 'Un avviso importante', 'avvisi importanti') + ': guarda la pagina Errori.' : 'Nessuna nuova anomalia.'}`;
+}
+// Meteo della zona: solo ciò che cambia la guida. Ogni avviso si dice una volta per viaggio.
+const outside = ({ temp, gust, code }) => [temp <= 3 && ['freddo', `Fuori ci sono ${Math.round(temp)} gradi. Attenzione al ghiaccio, soprattutto su ponti e zone in ombra.`], temp >= 35 && ['caldo', `Fuori ci sono ${Math.round(temp)} gradi. In coda e in salita tieni d'occhio la temperatura del motore.`], gust >= 70 && ['vento', `Raffiche di vento fino a ${Math.round(gust)} chilometri orari. Attenzione sui viadotti e nei sorpassi.`],
+  [56, 57, 66, 67].includes(code) && ['gelo', 'Pioggia che gela in zona. Strada molto scivolosa.'], [45, 48].includes(code) && ['nebbia', 'Nebbia in zona.'], [71, 73, 75, 77, 85, 86].includes(code) && ['neve', 'Neve in zona.'], code >= 95 && ['temporale', 'Temporale in zona.']].filter(Boolean);
 // Prova elettrica: [spento, acceso, spento, acceso, spento]. Ogni fase accesa si confronta con le due vicine, così una deriva lenta non conta.
 function loadTest({ unit, out }) {
   const a = out.map(l => l.length > 2 ? l.reduce((s, x) => s + x, 0) / l.length : NaN), d = [a[1] - (a[0] + a[2]) / 2, a[3] - (a[2] + a[4]) / 2], m = (d[0] + d[1]) / 2, noise = Math.abs(a[0] - 2 * a[2] + a[4]) / 2, min = unit === 'A' ? 3 : .05;
@@ -125,6 +142,11 @@ function parse(raw) {
 const bytes = h => (h.match(/../g) || []).map(x => parseInt(x, 16));
 // Modalità DNA dal messaggio 0x384 che l'auto trasmette quattro volte al secondo: byte 1, maschera 7C (codice di BACCAble e ludem-alfa-can). Il settimo byte è il controllo CRC-8 J1850: se non torna, non si usa.
 const crc8 = b => { let c = 255; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = (c & 128 ? c << 1 ^ 0x1D : c << 1) & 255; } return c ^ 255; };
+// Olio dal messaggio 4B2, che l'auto trasmette da sola: posizione del dato letta in BACCAble (gaucho1978). Valgono solo due messaggi interi, uguali entro 2 °C.
+function oil4B2(raw) {
+  const l = [...raw.replace(/ /g, '').matchAll(/4B2([0-9A-F]{8,16})[\r\n]/g)].map(m => bytes(m[1])).map(b => ((b[2] & 63) << 2 | b[3] >> 6) - 40), a = l[l.length - 1], b = l[l.length - 2];
+  return l.length > 1 && Math.abs(a - b) <= 2 && a > -40 && a <= 180 ? a : null;
+}
 function dna384(raw) {
   for (const m of raw.replace(/ /g, '').matchAll(/384([0-9A-F]{16})/g)) { const b = bytes(m[1]), i = [0, 8, 16, 48].indexOf(b[1] & 0x7C); if (crc8(b.slice(0, 7)) === b[7]) return i < 0 ? null : i; }
   return null;
@@ -300,15 +322,24 @@ class Session {
       else if ((this.nak[d] = raw[d].replace(/[\s>]+/g, ' ').trim().slice(0, 24), this.bad[d] = (this.bad[d] || 0) + 1) >= 3) this.alfa = this.alfa.filter(x => x !== d); // assente o non plausibile: meglio nessun numero
     }
   }
+  // Ascolta un solo messaggio della rete dell'auto, poi torna al motore
+  async bus(id, ok, use) {
+    let x = ''; for (const c of ['ATTP6', 'ATCSM1', 'ATCAF0', 'ATH1', id]) { x = await this.cmd(c); if (!/OK/.test(x)) { x = c + ' ' + x; break; } x = ''; }
+    if (!x) x = await this.io.listen(ok, 900);
+    for (const c of ['ATSP7', 'ATCAF1', 'ATH0', 'ATCP18', this.phys ? 'ATSHDA10F1' : 'ATSHDB33F1', 'ATCRA18DAF110']) await this.cmd(c);
+    use(x);
+  }
+  get oils() { this.io.oilNo = this.io.oilNo || 0; return !this.sup.has('5C') && this.io.oilNo < 3; } // se la centralina motore dà già l'olio, non serve ascoltare
   // DNA: solo ascolto, nulla viene trasmesso all'auto. Se il messaggio non arriva alla presa OBD, si leggono i due valori grezzi del cambio che potrebbero contenerlo.
   async dna() {
-    const io = this.io, back = ['ATSP7', 'ATCAF1', 'ATH0', 'ATCP18', this.phys ? 'ATSHDA10F1' : 'ATSHDB33F1', 'ATCRA18DAF110']; io.dnaNo = io.dnaNo || 0; let x = '';
-    if (io.dnaNo < 2) {
-      for (const c of ['ATTP6', 'ATCSM1', 'ATCAF0', 'ATH1', 'ATCRA384']) { x = await this.cmd(c); if (!/OK/.test(x)) { x = c + ' ' + x; break; } x = ''; }
-      if (!x) x = await io.listen(b => dna384(b) !== null, 900);
-      for (const c of back) await this.cmd(c);
+    if (this.oils) await this.bus('ATCRA4B2', x => oil4B2(x) !== null, x => {
+      const v = oil4B2(x), io = this.io, raw = x.replace(/[\s>]+/g, ' ').trim().slice(0, 40); if (v !== null) { if (!io.oilRaw) this.why.push('olio dal messaggio: ' + (io.oilRaw = raw)); io.oilNo = 0; this.on.value('oil', v); } else if (++io.oilNo === 3) this.why.push('olio, messaggio 4B2: ' + (raw || 'nessuno'));
+    });
+    if (this.io.dnaNo >= 4) return this.wake();
+    const io = this.io; io.dnaNo = io.dnaNo || 0;
+    if (io.dnaNo < 2) await this.bus('ATCRA384', x => dna384(x) !== null, x => {
       const v = dna384(x); if (v !== null) { io.dnaNo = 0; this.on.value('dna', v); } else { io.dnaNo++; this.why.push('DNA: ' + (x.replace(/[\s>]+/g, ' ').trim().slice(0, 40) || 'nessun messaggio')); }
-    } else {
+    }); else {
       const o = await this.at('18', async () => { const l = []; for (const d of ['0518', '0540']) { const m = parse(await this.cmd('22' + d)).find(y => y.startsWith('62' + d)); if (m) l.push(d + ' = ' + m.slice(6)); } return l; });
       io.dnaNo = o.length ? 2 : io.dnaNo + 1; if (o.length && this.on.note) this.on.note('DNA, valori grezzi del cambio: ' + o.join(', '));
     }
@@ -356,9 +387,9 @@ class Session {
       }
       if (now() - tSlow > 30000) { tSlow = now(); await this.read(this.slow); }
       if (!busy && now() - tCodes > 15000) { tCodes = now(); await this.codes(); }
-      // DNA: da fermi ogni 10 s, in marcia ogni 3 minuti; ogni ascolto ferma le altre letture per circa un secondo
+      // DNA: da fermi ogni 10 s, in marcia ogni 20 s, per annunciarla a voce; ogni ascolto ferma le altre letture per circa un secondo
       if (this.job) { const j = this.job; this.job = null; await j(this); this.ta = now(); } // controllo chiesto dal guidatore, da fermo
-      if (!busy && this.n > 2 && this.io.listen && this.wide && !(this.io.dnaNo >= 4) && now() - tDna > (this.on.still && this.on.still() ? 1e4 : 18e4)) { tDna = now(); await this.dna(); this.ta = now(); }
+      if (!busy && this.n > 2 && this.io.listen && this.wide && (!(this.io.dnaNo >= 4) || this.oils) && now() - tDna > (this.on.still && this.on.still() ? 1e4 : 2e4)) { tDna = now(); await this.dna(); this.ta = now(); }
       this.n++; this.on.cycle && this.on.cycle(this.n);
       if (!this.fast.length || now() - this.ta > 6000) throw new Error("L'auto non risponde");
     }
@@ -369,6 +400,7 @@ class Session {
 class Monitor {
   constructor(onEvent) { this.onEvent = onEvent || (() => { }); this.st = {}; this.c = {}; this.v = {}; this.at = {}; this.ev = []; this.km = 0; this.regens = []; this.t0 = null; this.t1 = null; this.n = 0; this.engT = -1e9; this.sp = []; this.up = 0; this.meteo = []; this.pulls = []; this.brakes = []; this.turns = { r: 0, l: 0 }; this.zs = []; this.start = {}; this.sails = []; }
   event(t, type, sev, text, say) { const e = { t, type, sev, text, say }; this.ev.push(e); this.onEvent(e); return e; }
+  voice(t, say) { this.onEvent({ t, type: 'voice', sev: 0, say }); } // solo a voce: non entra negli eventi
   hold(name, active, clear, t, secs) {
     const s = this.c[name] || (this.c[name] = { on: false });
     if (active) {
@@ -397,7 +429,7 @@ class Monitor {
       if (v >= 8 && t - this.at.rpm < .3) { const q = this.v.rpm / v, i = RATIO.findIndex(x => Math.abs(q / x - 1) < .05); if (i >= 0) this.feed('gear', i + 1, t); } // in cambiata o con il convertitore che slitta: nessun numero
     }
     if (k === 'alt') { if (this.zr === undefined || v < this.zr || !(this.v.spd > 0 && t - this.at.spd < 10)) this.zr = v; else if (v - this.zr >= 5) { this.up += v - this.zr; this.zr = v; } } // salita: solo gradini da 5 m, non il rumore
-    if (k === 'dna' && v !== this.dn) { this.dn = v; this.event(t, 'dna', 0, 'Modalità DNA: ' + DNA[v]); }
+    if (k === 'dna' && v !== this.dn) { const first = this.dn === undefined; this.dn = v; this.event(t, 'dna', 0, 'Modalità DNA: ' + DNA[v], first ? '' : 'Modalità ' + ['N, normale', 'D, sportiva', 'A, risparmio', 'Race'][v] + '.'); }
     if (k === 'maf') this.feed('hp', v * 1.2, t); // stessa stima di "Power from MAF": indicativa
     const f = (x, d = 0) => x.toFixed(d).replace('.', ',');
     // Rigenerazione: decide l'avanzamento dichiarato dalla centralina (> 0,1%, a 100% è conclusa) dopo due letture uguali. La temperatura vale se quel dato manca,
@@ -421,8 +453,18 @@ class Monitor {
     if (k === 'alt') this.grade(v, t);
     if (k === 'gLat') { const a = Math.abs(v), d = a >= .2 ? v > 0 ? 'r' : 'l' : null, i = this.inTurn; if (i && (a < .12 || (d && d !== i))) { this.turns[i]++; this.inTurn = null; } if (d) this.inTurn = d; } // da destra a sinistra senza raddrizzare: sono due curve
     this.begin(k, v, t);
+    if (k === 'cool') { // l'olio si scalda dopo l'acqua: si aspettano 5 minuti a 80 °C
+      if (v < 60) this.cold = true; if (this.cold && !(t - this.at.oil < 120) && this.hold('warm', v >= 80, v < 60, t, 300) === 'on') { this.cold = false; this.voice(t, 'Motore caldo.'); }
+    }
+    if (k === 'oil') { if (v < 60) this.cold = true; else if (this.cold && v >= 80) { this.cold = false; this.voice(t, 'Motore caldo.'); } }
+    if (k === 'turIn' && v > 550) this.hotT = t;
+    if (k === 'spd' && this.v.rpm > 500 && this.hold('stop', v === 0, v > 0, t, 3) === 'on' && t - this.hotT < 180 && !(t - this.coolT < 600)) { this.coolT = t; this.voice(t, 'Turbina calda. Prima di spegnere, lascia girare il motore un minuto.'); } // 550 °C: nei log veri a 130 km/h costanti il gas resta quasi sempre sotto
+    if (k === 'aDpf') { // quasi pieno: due letture di fila; soglia provvisoria, la scala va ancora confrontata con una rigenerazione vera
+      if (v < 60) this.fullT = this.full1 = undefined; else if (v >= 85 && v <= 400 && !(this.c.regen && this.c.regen.on)) { if (this.full1 && !this.fullT) { this.fullT = t; this.event(t, 'fap', 1, `FAP quasi pieno: ${f(v)}%`, `Filtro antiparticolato quasi pieno, ${f(v)} per cento. La rigenerazione è vicina.`); } this.full1 = true; } else this.full1 = undefined;
+    }
+    if (k === 'rpm' && (t - this.at.oil < 120 ? this.v.oil : this.v.cool) < 60 && t - this.at.cool < 60 && this.hold('rush', v > 3000, v < 2000, t, 1) === 'on' && !(t - this.rushed < 600)) { this.rushed = t; this.voice(t, 'Motore ancora freddo: meglio non tirare.'); }
     if (k === 'cool' && this.hold('hot', v >= 108, v <= 103, t, 5) === 'on') this.event(t, 'cool', 2, `Liquido motore a ${f(v)} °C`, `Attenzione. Temperatura motore ${f(v)} gradi.`);
-    if (k === 'oil' && this.hold('oil', v >= 130, v <= 122, t, 5) === 'on') this.event(t, 'oil', 2, `Olio motore a ${f(v)} °C`, `Attenzione. Temperatura olio ${f(v)} gradi.`);
+    if (k === 'oil' && this.hold('oil', v >= 130, v <= 122, t, 0) === 'on') this.event(t, 'oil', 2, `Olio motore a ${f(v)} °C`, `Attenzione. Temperatura olio ${f(v)} gradi.`);
     if (k === 'volt') {
       const on = t - this.engT < 10;
       if (this.hold('lowV', on && v < 12.2, v > 12.8, t, 60) === 'on') this.event(t, 'volt', 2, `Tensione bassa a motore acceso: ${f(v, 1)} V`, 'Attenzione. La batteria non si sta caricando.');
@@ -461,7 +503,7 @@ class Monitor {
     const r = t - this.at.rpm < 1.5 ? this.v.rpm : 0, on = r > 500 && r / v < RATIO[7] * .9; let p = this.glide;
     if (p && (!on || t - p.last > 6)) { this.glide = null; if (p.last - p.t >= 2) this.sails.push({ t: p.t, s: p.last - p.t, km: p.km1 - p.km, from: p.v0, to: p.v1, dna: p.dna }); p = null; }
     if (!on) return; if (!p) p = this.glide = { t, km: this.km, v0: v, dna: t - this.at.dna < 400 ? this.v.dna : null };
-    p.last = t; p.v1 = v; p.km1 = this.km;
+    p.last = t; p.v1 = v; p.km1 = this.km; if (t - p.t >= 3 && !(t - this.sailed < 180)) { this.sailed = t; this.voice(t, 'Sto veleggiando.'); }
   }
   brake(g, t) {
     const f = (x, d = 0) => x.toFixed(d).replace('.', ','); let p = this.stop;
@@ -482,7 +524,7 @@ class Monitor {
       if (this.hole > c.last) { c.on = true; c.since = c.from; this.cut(t, 'collegamento perso nel frattempo'); return; }
       const g = { t: c.from, min: (c.last - c.from) / 60, peak: this.peak, km: this.km }; this.regens.push(g); this.peak = 0; this.byT = false; this.event(t, 'regenEnd', 0, `Rigenerazione finita: ${f(g.min, 1)} min${ecu ? '' : ' oltre 500 °C'}${g.peak ? `, picco ${f(g.peak)} °C` : ''}`, 'Rigenerazione finita.');
     }
-    else if (c && c.on && t - this.nag >= 300 && this.nags < 6) { this.nag = t; this.nags++; const q = ecu ? `, ${f(p)}%` : ''; this.event(t, 'regenOn', 1, `Rigenerazione ancora in corso${q}`, `Rigenerazione ancora in corso${ecu ? `, al ${f(p)} per cento` : ''}. Se puoi, non spegnere il motore.`); } // al massimo mezz'ora di promemoria
+    else if (c && c.on && t - this.nag >= 300 && this.nags < 6) { this.nag = t; this.nags++; const q = ecu ? `, ${f(p)}%` : ''; this.event(t, 'regenOn', 0, `Rigenerazione ancora in corso${q}`); } // al massimo mezz'ora di promemoria
   }
   still(t) { return this.v.spd === 0 && t - this.at.spd < 10; }
   // g dalla pendenza della velocità su 1,5 s, o su tre letture se arrivano più rade (la centralina dà 1 km/h di risoluzione), e tempo 0-100
@@ -506,7 +548,7 @@ class Monitor {
     const all = [...new Set([...c.stored, ...c.pending, ...c.permanent])], fresh = all.filter(x => !known.includes(x));
     if (this.mil !== undefined && c.mil !== undefined && this.mil !== c.mil) this.event(t, 'mil', c.mil ? 2 : 1, c.mil ? 'Spia motore ACCESA' : 'Spia motore spenta', c.mil ? 'Attenzione. Si è accesa la spia motore.' : 'La spia motore si è spenta.');
     const old = !this.last || this.last.unread; // alla prima lettura il codice c'era già: non è successo adesso
-    for (const x of fresh) this.event(t, 'dtc', old && !c.mil ? 1 : 2, `${old ? 'Codice già in memoria' : 'Nuovo codice'} ${x}${c.stored.includes(x) ? ' (confermato)' : c.pending.includes(x) ? ' (in attesa)' : ' (permanente)'}`, (old ? 'Codice già in memoria: ' : 'Nuovo codice errore: ') + x.split('').join(' '));
+    for (const x of fresh) this.event(t, 'dtc', old && !c.mil ? 1 : 2, `${old ? 'Codice già in memoria' : 'Nuovo codice'} ${x}${c.stored.includes(x) ? ' (confermato)' : c.pending.includes(x) ? ' (in attesa)' : ' (permanente)'}`, (old ? 'Errore già in memoria. ' : 'Attenzione, nuovo errore. ') + human(x));
     if (c.mil !== undefined) this.mil = c.mil;
     this.last = c;
     return fresh;
@@ -595,7 +637,7 @@ function report(trip, rows, others) {
   L.push('\n# Codici\n' + (c ? `Spia: ${c.mil === undefined ? 'non letta' : c.mil ? 'ACCESA' : 'spenta'}. Confermati: ${c.unread ? 'non letti' : c.stored.join(' ') || 'nessuno'}. In attesa: ${c.pending.join(' ') || 'nessuno'}. Permanenti: ${c.permanent.join(' ') || 'nessuno o non letti'}` : 'Non letti in questo viaggio'));
   if (c) for (const x of new Set([...c.stored, ...c.pending, ...c.permanent])) L.push(`${x}, visto dall'app: ${seen(x, [...(others || []).map(o => o.sum), s])}`);
   if (c && c.ready) L.push(`Autodiagnosi completate: ${c.ready.ok.join(', ') || 'nessuna'}. Non completate: ${c.ready.no.join(', ') || 'nessuna'}`);
-  if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.join(', '));
+  if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.filter(x => x !== 'Temperatura olio' || !s.st.oil).join(', '));
   if (s.alfa) { // risposte grezze raggruppate: servono a capire se la centralina rifiuta o non sente
     const by = {}; for (const d in s.alfa.nak) (by[s.alfa.nak[d] || 'vuota'] = by[s.alfa.nak[d] || 'vuota'] || []).push(d);
     L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : s.alfa.mix ? 'accettato solo per i valori Alfa' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2]).length} su ${Object.keys(ALFA).length}` + (s.alfa.tm && s.alfa.tm.hint[1] ? `\nRichieste con numero di risposte: ${num(s.alfa.tm.hint[0] / s.alfa.tm.hint[1], 0)} ms, normali ${num(s.alfa.tm.plain[0] / s.alfa.tm.plain[1], 0)} ms${s.alfa.tm.off ? '; disattivate dopo due vuoti' : ''}` : '') + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
@@ -650,9 +692,9 @@ class FakeCar {
     this.log.push(c); this.t += .06 * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : 60 / this.speed * Math.min(this.speed, 4)));
     return this.reply(c) + '\r>';
   }
-  async listen(ok) { const b = [8, 1 | (this.t % 120 > 60 ? 8 : 0), 0x76, 0x88, 0, 4, 7]; this.t += .5 * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : 500 / this.speed)); const x = '384' + [...b, crc8(b)].map(hx).join('') + '\r'; return ok(x) ? x + '>' : '>'; }
+  async listen(ok) { const b = [8, 1 | (this.t % 120 > 60 ? 8 : 0), 0x76, 0x88, 0, 4, 7]; this.t += .5 * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : 500 / this.speed)); if (this.cra === 'ATCRA4B2') { const v = Math.round(Math.min(95, 20 + this.t)) + 40, m = '4B2A028' + hx(v >> 2) + hx((v & 3) << 6) + '00\r'; return m + m + '>'; } const x = '384' + [...b, crc8(b)].map(hx).join('') + '\r'; return ok(x) ? x + '>' : '>'; }
   reply(c) {
-    if (c === '19020D') return /40F1$/.test(this.head) ? '00B\r0:59027F904813\r1:09D12387010000\r' : /(18|60)F1$/.test(this.head) ? '59027F\r' : 'NO DATA\r'; if (c === '221005') return 'NO DATA\r'; if (c.startsWith('ATSH')) this.head = c;
+    if (c === '19020D') return /40F1$/.test(this.head) ? '00B\r0:59027F904813\r1:09D12387010000\r' : /(18|60)F1$/.test(this.head) ? '59027F\r' : 'NO DATA\r'; if (c === '221005') return 'NO DATA\r'; if (c.startsWith('ATSH')) this.head = c; if (c.startsWith('ATCRA')) this.cra = c;
     if (/^(01|22)/.test(c) && c.length % 2) c = c.slice(0, -1); // cifra in coda: numero di risposte
     const bad = this.t > 118;
     if (c === 'ATZ') return '\r\rELM327 v2.2\r'; if (c.startsWith('AT')) return 'OK\r';
@@ -676,27 +718,6 @@ function profile(rows, key = 'alt', max = 300) {
   }
   const n = Math.ceil(p.length / max) || 1; return { unit: useKm ? 'km' : 'min', p: key === 'alt' ? p.filter((_, i) => i % n === 0 || i === p.length - 1) : Array.from({ length: Math.ceil(p.length / n) }, (_, i) => { const q = p.slice(i * n, i * n + n), f = g => q.reduce((a, b) => g(b[1], a[1]) ? b : a), a = f((x, y) => x < y), b = f((x, y) => x > y); return a === b ? [a] : q.indexOf(a) < q.indexOf(b) ? [a, b] : [b, a]; }).flat() }; // restano i picchi, in alto e in basso
 }
-// Dove sei lungo un itinerario [[lon, lat], …]: metri di scostamento e parte ancora da fare (0–1)
-function along(line, a, o) {
-  const kx = 111320 * Math.cos(a * Math.PI / 180), ky = 111320, P = line.map(([x, y]) => [(x - o) * kx, (y - a) * ky]); let off = Infinity, at = 0, sum = 0;
-  for (let i = 1; i < P.length; i++) {
-    const [x, y] = P[i - 1], dx = P[i][0] - x, dy = P[i][1] - y, len = Math.hypot(dx, dy), t = len ? Math.max(0, Math.min(1, -(x * dx + y * dy) / len ** 2)) : 0, d = Math.hypot(x + t * dx, y + t * dy);
-    if (d < off) { off = d; at = sum + t * len; } sum += len;
-  }
-  return { off, left: sum ? 1 - at / sum : 0 };
-}
-// Percorso fatto: righe [t, 'pos', lat, lon] -> tratti [[lon, lat], …] con lo stesso colore; i è la fascia del valore k, null se manca. Un buco nel GPS interrompe la linea.
-function track(rows, k, steps) {
-  const out = []; let v = null, tv = 0, last = null, cur = null;
-  for (const r of rows) {
-    if (r[1] === k) { v = r[2]; tv = r[0]; continue; } if (r[1] !== 'pos') continue;
-    const p = [r[3], r[2]], i = v === null || r[0] - tv > 30 ? null : steps.filter(x => v >= x).length;
-    if (!last || r[0] - last.t > 60) out.push(cur = { i, c: [p] });
-    else if (cur.i === i) cur.c.push(p); else out.push(cur = { i, c: [last.p, p] });
-    last = { p, t: r[0] };
-  }
-  return out.filter(x => x.c.length > 1);
-}
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { along, track, Alt, Gforce, Turn, lean, expand, health, drive, gpx, profile, WMO, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, dna384, DNA, RULES, UNITS, unitText, loadTest, loadText, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
+G.Core = { Alt, Gforce, Turn, lean, expand, health, drive, gpx, profile, WMO, recap, oil4B2, human, outside, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, dna384, DNA, RULES, UNITS, unitText, loadTest, loadText, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);

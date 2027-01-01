@@ -71,6 +71,26 @@ const run = async (single) => {
     go(20, 0, 820); go(20, 100, 1390); go(41, 100, 810); go(20, 100, 1390); go(3, 100, 810); go(20, 60, 830); go(20, 100, 1390); go(21, 90, 900); M.end();
     assert.deepStrictEqual(M.sails.map(q => [q.t, q.s, +q.km.toFixed(2), q.dna]), [[20, 20, .56, 2], [72, 10, .25, 2]], JSON.stringify(M.sails)); assert(C.drive(M.summary()).some(q => q[0] === 'Veleggio, DNA ' + C.DNA[2] && /^2 volte, 30 s, 0,8 km$/.test(q[1])), JSON.stringify(C.drive(M.summary())));
   }
+  { // olio dal messaggio 4B2, turbina calda, FAP quasi pieno, riassunto
+    const o = v => '4B2A028' + [(v + 40) >> 2, ((v + 40) & 3) << 6].map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('') + '00\r'; for (const v of [-10, 0, 37, 90, 131]) assert.strictEqual(C.oil4B2(o(v) + o(v) + '>'), v);
+    assert.strictEqual(C.oil4B2(o(90)), null); assert.strictEqual(C.oil4B2(o(90) + o(40)), null); assert.strictEqual(C.oil4B2('4B2FFFFFFFF\r4B2FFFFFFFF\r'), null); assert.strictEqual(C.oil4B2('4B200000000\r4B200000000\r'), null); assert.strictEqual(C.oil4B2('NO DATA\r>'), null);
+    for (const [mute, lim] of [[0, 200], [1, 400]]) { const car = new C.FakeCar(21), got = [], L = car.listen.bind(car); let n = 0; if (mute) car.listen = async f => car.cra === 'ATCRA4B2' ? (n++, '>') : L(f); const sd = car.reply.bind(car); car.send = async function (c) { assert(C.allowed(c), c); this.t += .06; return (c === 'ATDPN' ? 'A7\r' : sd(c)) + '\r>'; };
+      const s = new C.Session(car, { info() { }, codes() { }, value: (k, v) => k === 'oil' ? got.push(v) : k === 'dna' && (got.dna = v, got.n = (got.n || 0) + 1), still: () => true, cycle: () => { if (car.t > lim) s.stop = true; } }); await s.init(); s.sup.delete('5C'); for (const k of ['fast', 'med', 'slow']) s[k] = s[k].filter(x => x !== '5C'); await s.loop(() => car.t * 1000);
+      if (mute) assert(n === 3 && !got.length && got.n > 10 && /olio, messaggio 4B2: nessuno/.test(s.why.join()), 'olio muto ' + n + s.why.join()); else assert(got.length > 3 && got[got.length - 1] <= 95 && got[0] < got[got.length - 1] && got.dna !== undefined && /olio dal messaggio: 4B2/.test(s.why.join()), got.join()); }
+    const said = [], M = new C.Monitor(e => { if (e.say) said.push(e.say); }); let T = 0; const go = (n, x) => { for (let i = 0; i < n; i++, T++) for (const k in x) M.feed(k, x[k], T); };
+    go(5, { rpm: 900, spd: 0, cool: 85, oil: 40 }); go(60, { rpm: 1800, spd: 120, cool: 85, oil: 75, turIn: 450 }); go(10, { oil: 82 }); go(5, { rpm: 800, spd: 0 }); go(20, { rpm: 3000, spd: 130, turIn: 640 }); go(40, { rpm: 1500, spd: 50, turIn: 300 }); go(5, { rpm: 800, spd: 0 }); go(5, { spd: 50 }); go(5, { spd: 0 });
+    M.feed('aDpf', 70, T); M.feed('aDpf', 90, T + 20); M.feed('aDpf', 91, T + 40); M.feed('aDpf', 92, T + 60); M.feed('oil', 133, T + 61);
+    assert.deepStrictEqual(said, ['Motore caldo.', 'Turbina calda. Prima di spegnere, lascia girare il motore un minuto.', 'Filtro antiparticolato quasi pieno, 91 per cento. La rigenerazione è vicina.', 'Attenzione. Temperatura olio 133 gradi.'], said.join());
+    const S = (km, s, regens, sev) => C.recap({ t0: 0, t1: s, km, regens, ev: sev.map(x => ({ sev: x })) }); assert.strictEqual(S(42.3, 2280, [{}], [1]), 'Viaggio finito: 42 chilometri in 38 minuti. Una rigenerazione completata. Nessuna nuova anomalia.'); assert.strictEqual(S(1, 3660, [{ cut: true }], [2, 2]), "Viaggio finito: un chilometro in un'ora e un minuto. Una rigenerazione non completata. 2 avvisi importanti: guarda la pagina Errori."); assert(/in 2 ore\. /.test(S(200, 7200, [], [])));
+  }
+  { // voce: poche frasi, niente codici, ognuna al momento giusto
+    const said = [], M = new C.Monitor(e => { if (e.say) said.push(e.say); }), go = (n, o) => { for (let i = 0; i < n; i++, T++) for (const k in o) M.feed(k, o[k], T); }; let T = 0;
+    go(5, { dna: 0, cool: 30, rpm: 900, spd: 0 }); assert.deepStrictEqual(said, [], 'all\'avvio tace'); go(5, { rpm: 3200 }); go(5, { rpm: 1000 }); go(5, { rpm: 3200 }); go(310, { cool: 85, rpm: 1390, spd: 100 }); go(3, { dna: 2 }); for (let i = 0; i < 4; i++) { go(10, { rpm: 810, spd: 100 }); go(10, { rpm: 1390, spd: 100 }); }
+    assert.deepStrictEqual(said, ['Motore ancora freddo: meglio non tirare.', 'Motore caldo.', 'Modalità A, risparmio.', 'Sto veleggiando.'], said.join()); assert(!M.ev.some(e => e.type === 'voice'));
+    M.codes({ stored: [], pending: [], permanent: [], mil: false }, [], T); M.codes({ stored: ['P0303'], pending: [], permanent: [], mil: false }, [], T + 1); assert.strictEqual(said.pop(), 'Attenzione, nuovo errore. Il cilindro 3 non brucia bene il gasolio: mancate accensioni.');
+    for (const x of ['P061A', 'P0299', 'P0202', 'P0268', 'P2002', 'P1234', 'B1048-14', 'U1736-87', 'C141B-97']) assert(C.human(x).length > 12 && !/[PBCU]\d{3}/.test(C.human(x)), x); assert.strictEqual(C.human('P0202'), "Problema all'iniettore 2.");
+    assert.deepStrictEqual(C.outside({ temp: 13, gust: 39, code: 3 }), []); assert.deepStrictEqual(C.outside({ temp: -2, gust: 90, code: 75 }).map(x => x[0]), ['freddo', 'vento', 'neve']);
+  }
   { // rigenerazione dalla centralina: la temperatura non decide più; promemoria ogni 5 minuti; senza avanzamento torna la soglia
     const M = new C.Monitor(); for (let t = 0; t < 1200; t += 5) { M.feed('spd', 60, t); M.feed('dpfIn', t < 100 ? 560 : 450, t); M.feed('aProg', t >= 200 && t < 900 ? (t - 200) / 7 + 1 : 0, t); M.feed('aKm', t < 890 ? 300 + t / 60 : (t - 890) / 60, t); }
     assert.deepStrictEqual(M.ev.map(e => [e.type, e.t]), [['regen', 205], ['regenOn', 505], ['regenOn', 805], ['regenEnd', 900]]); assert(Math.abs(M.regens[0].min - 11.6) < .1 && M.regens[0].t === 200);
@@ -155,8 +175,6 @@ const run = async (single) => {
   }
   // risposte registrate su una Giulia del 2019 (catalogo OBDb/Alfa-Romeo-Giulia, CC BY-SA 4.0), con i valori attesi dal catalogo
   for (const [d, h, x] of [['194E', '02EE', 75], ['3813', 'CCCC', 80], ['19BD', '3F', 63], ['195A', '821C', 540], ['1959', '839E', 926], ['3810', '0960', 24000], ['193C', '0356', 284.67], ['193D', '03E8', 333.33], ['194D', '02', 2], ['192D', '00', 0]]) assert(Math.abs(C.ALFA[d][3]([...Buffer.from(h, 'hex')]) - x) < .01, d);
-  { const T = C.track([[0, 'spd', 20], [1, 'pos', 43, 5], [4, 'pos', 43.001, 5], [5, 'spd', 100], [7, 'pos', 43.002, 5], [200, 'pos', 43.1, 5], [203, 'pos', 43.101, 5]], 'spd', [50, 90, 130]);
-    assert.deepStrictEqual(T, [{ i: 0, c: [[5, 43], [5, 43.001]] }, { i: 2, c: [[5, 43.001], [5, 43.002]] }, { i: null, c: [[5, 43.1], [5, 43.101]] }]); }
   { const M = new C.Monitor(); M.feed('spd', 5, 1); assert(!/43\.21/.test(C.report({ src: 'auto', sum: M.summary() }, [[1, 'spd', 5], [1, 'pos', 43.2155, 5.5452]], []))); } // la posizione non entra nel rapporto
   // ogni allarme: scatta una volta sola oltre soglia, e mai appena sotto
   const al1 = (k, v, pre = {}) => { const M = new C.Monitor(); for (let t = 0; t < 90; t++) { M.feed('rpm', 900, t); for (const q in pre) M.feed(q, pre[q], t); M.feed(k, v, t); } return M.ev.map(e => e.type).join(); };
@@ -180,7 +198,5 @@ const run = async (single) => {
     console.log('   g calcolati', S.st.gLon && [S.st.gLon.min, S.st.gLon.max].map(v => v.toFixed(2)), 'Car Scanner', cs.length && [Math.min(...cs), Math.max(...cs)].map(v => v.toFixed(2)), 'quota', S.st.alt && [S.st.alt.min, S.st.alt.max].map(v => v.toFixed(0)), 'salita', S.up.toFixed(0), 'punti', pr.p.length, pr.unit);
     console.log(d[0], 'km', S.km.toFixed(0), 'maf', S.st.maf?.max, 'cool', S.st.cool?.max, 'FAP', S.st.dpfIn?.max, 'rapporto', C.report({ src: 'csv', sum: S }, rows, []).length, S.ev.map(e => C.when(e.t).slice(-8) + ' ' + e.text));
   }
-  { const L = [[5, 43], [5.01, 43], [5.02, 43]], q = C.along(L, 43.001, 5.005), z = C.along(L, 43, 5.03); // a un quarto della strada, 111 m di lato; oltre l'arrivo non resta nulla
-    if (Math.abs(q.off - 111) > 1 || Math.abs(q.left - .75) > .001 || z.left !== 0 || z.off < 700) throw new Error('along ' + JSON.stringify([q, z])); }
   console.log('TUTTO OK');
 })().catch(e => { console.error(e); process.exit(1); });
