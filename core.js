@@ -691,6 +691,16 @@ function table(rows, from, to, step, keys) {
   return ['s,' + keys.join(','), ...[...bins].sort((a, b) => a[0] - b[0]).map(([i, b]) => [Math.round(i * step), ...keys.map(k => b[k] ? num(k === 'maf' || k === 'boost' ? b[k][2] : b[k][1] / b[k][0]) : '')].join(','))].join('\n');
 }
 // Testo compatto per Claude: numeri già riassunti, mai valori inventati al posto dei mancanti.
+// Percorso per il rapporto: al massimo 600 punti, partenza e arrivo sempre compresi. Quota e velocità sono le ultime lette; g è il valore più forte dal punto precedente.
+function route(rows, t0) {
+  const tot = rows.filter(r => r[1] === 'pos').length, n = Math.min(600, tot), keep = new Set(Array.from({ length: n }, (_, i) => n > 1 ? Math.round(i * (tot - 1) / (n - 1)) : 0)), out = [], v = {}; let i = 0;
+  for (const [t, k, x, y] of rows) {
+    if (k === 'alt' || k === 'spd') v[k] = x.toFixed(0);
+    else if (k === 'gLon' || k === 'gLat') { if (v[k] === undefined || Math.abs(x) > Math.abs(v[k])) v[k] = x; }
+    else if (k === 'pos' && keep.has(i++)) { const g = k => v[k] === undefined ? '' : v[k].toFixed(2); out.push([Math.round(t - t0), x.toFixed(5), y.toFixed(5), v.alt, v.spd, g('gLon'), g('gLat')].join(',')); delete v.gLon; delete v.gLat; }
+  }
+  return out;
+}
 function report(trip, rows, others) {
   others = (others || []).filter(o => o.sum && o.sum.st);   rows = expand(rows).rows; const s = trip.sum, dur = s.t1 - s.t0, L = [];
   L.push("Sei il mio meccanico di fiducia. Analizza questo viaggio della mia Alfa Giulia 2.2 diesel 150 CV automatica del 2017 con mappa Stage 1 (al banco 215,8 CV e 556,9 Nm). Rispondi in italiano: 1) stato in una riga; 2) errori e anomalie, distinguendo fatti e ipotesi; 3) rigenerazioni FAP; 4) differenze dai viaggi precedenti; 5) cosa controllare. Se un dato manca, dillo e non stimarlo.");
@@ -719,6 +729,7 @@ function report(trip, rows, others) {
   if (trip.lean) { L.push('\n# Andamento\nCancellato: viaggio di oltre 30 giorni fa, resta il riassunto.'); return L.join('\n'); }
   const keys = ['rpm', 'spd', 'maf', 'boost', 'load', 'rail', 'cool', 'dpfIn', 'volt', 'alt', 'slope', 'gLon'].filter(k => s.st[k]), step = Math.max(5, Math.ceil(dur / 200));
   L.push(`\n# Andamento, un punto ogni ${step} s (aria e turbo: massimo; altri: media)\n` + table(rows, s.t0, s.t1, step, keys));
+  const way = route(rows, s.t0); L.push('\n# Percorso GPS\n' + (way.length ? `Da usare se chiedo una mappa o il profilo di quota: la prima riga è la partenza, l'ultima l'arrivo. I secondi sono gli stessi dell'andamento.\ng: il valore più forte dal punto precedente; g lungo + accelera, - frena; g curva + a destra, stima dal GPS.\ns,lat,lon,quota m,km/h,g lungo,g curva\n` + way.join('\n') : 'Nessuna posizione registrata.'));
   for (const e of s.ev.filter(e => e.sev === 2).slice(0, 3)) L.push(`\n# Scatola nera: 2 min prima e 1 dopo "${e.text}" (evento a 120 s)\n` + table(rows, e.t - 120, e.t + 60, 2, [...keys, ...['gear', 'aGear', 'aBoostR', 'aBoost', 'aTurR', 'aTur', 'aRailR', 'aRail'].filter(k => s.st[k])]));
   return L.join('\n');
 }

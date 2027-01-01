@@ -216,7 +216,12 @@ const run = async (single) => {
   }
   // risposte registrate su una Giulia del 2019 (catalogo OBDb/Alfa-Romeo-Giulia, CC BY-SA 4.0), con i valori attesi dal catalogo
   for (const [d, h, x] of [['194E', '02EE', 75], ['3813', 'CCCC', 80], ['19BD', '3F', 63], ['195A', '821C', 540], ['1959', '839E', 926], ['3810', '0960', 24000], ['193C', '0356', 284.67], ['193D', '03E8', 333.33], ['194D', '02', 2], ['192D', '00', 0]]) assert(Math.abs(C.ALFA[d][3]([...Buffer.from(h, 'hex')]) - x) < .01, d);
-  { const M = new C.Monitor(); M.feed('spd', 5, 1); assert(!/43\.21/.test(C.report({ src: 'auto', sum: M.summary() }, [[1, 'spd', 5], [1, 'pos', 43.2155, 5.5452]], []))); } // la posizione non entra nel rapporto
+  { // percorso nel rapporto: quota e velocità di quel momento, partenza e arrivo sempre presenti, lunghezza limitata
+    const M = new C.Monitor(); M.feed('spd', 5, 1); const tr = { src: 'auto', sum: M.summary() }, way = r => C.report(tr, r, []).split('# Percorso GPS\n')[1].split('\n\n')[0].split('\n').slice(3);
+    assert.deepStrictEqual(way([[1, 'alt', 18.4], [1, 'spd', 5], [1, 'pos', 1.5, 2.25], [5, 'gLat', .1], [6, 'gLat', -.314], [7, 'gLat', .2], [9, 'alt', 23], [9, 'pos', 1.50012, 2.25]]), ['0,1.50000,2.25000,18,5,,', '8,1.50012,2.25000,23,5,,-0.31']);
+    assert.strictEqual(way([[3, 'pos', 1, 2]]).length, 1); assert(C.report(tr, [[1, 'spd', 5]], []).includes('Nessuna posizione registrata'));
+    const big = way(Array.from({ length: 5000 }, (_, i) => [1 + i, 'pos', 1 + i / 1e4, 2])); assert(big.length === 600 && big[0].startsWith('0,') && big[599].startsWith('4999,'));
+  }
   // ogni allarme: scatta una volta sola oltre soglia, e mai appena sotto
   const al1 = (k, v, pre = {}) => { const M = new C.Monitor(); for (let t = 0; t < 90; t++) { M.feed('rpm', 900, t); for (const q in pre) M.feed(q, pre[q], t); M.feed(k, v, t); } return M.ev.map(e => e.type).join(); };
   for (const [k, si, no, tipo, pre] of [['cool', 108, 107, 'cool'], ['oil', 130, 129, 'oil'], ['volt', 12.1, 12.2, 'volt'], ['volt', 15.7, 15.6, 'volt'], ['dpfIn', 501, 500, 'regen'], ['load', 95, 94, 'full', { spd: 101 }], ['load', 100, 100, 'full', { spd: 100 }]]) {
