@@ -79,16 +79,16 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button><button id="mute" aria-pressed="true">Voce sì</button></nav>
-<script src="core.js?23"></script><script src="gauge.js?7"></script>
+<script src="core.js?24"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
 const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
-const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'oilP', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin', 'slope'].includes(k) ? 1 : ['gLon', 'gTot', 'gLat'].includes(k) ? 2 : 0;
+const dec = k => ['lam', 'volt', 'boost', 'bst', 'gx', 'gy', 'tFL', 'tFR', 'tRL', 'tRR', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'oilP', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin', 'slope'].includes(k) ? 1 : ['gLon', 'gTot', 'gLat'].includes(k) ? 2 : 0;
 
 const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : C.WORD[k] ? C.WORD[k](v) : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '01/01 F'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '01/01 G'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = () => !T && !unsaved && !imp && !CP.on && Date.now() - pick > 120000;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm() && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -314,7 +314,7 @@ new ResizeObserver(() => requestAnimationFrame(fit)).observe($('#dials')); Gauge
 $('#strip').innerHTML = [['g', 'g'], ['alt', 'quota m'], ['met', 'fuori']].map(([k, n]) => `<div><b id="s-${k}">–</b><small>${n}</small></div>`).join('');
 
 let cells = {}, lastN = 0;
-const ORDER = ['oil', 'spd', 'rpm', 'hp', 'boost', 'cool', 'dpfIn', 'maf', 'load', 'volt', 'rail', 'aKm', 'aDpf', 'aProg', 'aCnt', 'dpfOut'];
+const ORDER = ['oil', 'spd', 'rpm', 'hp', 'boost', 'cool', 'dpfIn', 'maf', 'load', 'volt', 'rail', 'nm', 'bst', 'tFL', 'tFR', 'tRL', 'tRR', 'aKm', 'aDpf', 'aProg', 'aCnt', 'dpfOut'];
 function cell(k) {
   if (cells[k]) return cells[k]; const d = document.createElement('div'), [n, u, x] = C.META[k]; d.className = 'v'; d.style.order = ORDER.includes(k) ? ORDER.indexOf(k) : 50;
   d.innerHTML = `<small>${esc(n)}${x ? ' · da verificare' : ''}</small><strong></strong><i>${esc(u)}</i><canvas width="280" height="40"></canvas>`; $('#vals').append(d); return cells[k] = { d, s: d.querySelector('strong'), c: d.querySelector('canvas').getContext('2d'), h: [] };
@@ -433,9 +433,9 @@ const PLOT = { alt: 20, oil: 20, oilP: 1, zfT: 20, soc: 10, spd: 20, hp: 40, rpm
 async function openTrip(id) {
   const n = ++view, l = await trips(), tr = l.find(x => x.id === id), raw = await rowsOf(id), box = $('#p-trip'); if (n !== view) return; if (!tr) return drawTrips();
   const live = T && T.id === id, rows = redo(tr, raw);
-  const txt = C.report(tr, raw, l.filter(x => x.id < id && x.src !== 'demo')), s = tr.sum, name = 'giulia-' + new Date(id - new Date(id).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/[:T]/g, '-'), file = new File([txt], name + '.txt', { type: 'text/plain' }), ks = Object.keys(PLOT).filter(k => rows.some(r => r[1] === k)), pos = rows.some(r => r[1] === 'pos');
+  const txt = C.report(tr, raw, l.filter(x => x.id < id && x.src !== 'demo')), s = tr.sum, name = 'giulia-' + new Date(id - new Date(id).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/[:T]/g, '-'), file = new File([txt + (tr.lean ? '' : C.full(raw, s.t0 === null ? id / 1000 : s.t0))], name + '.txt', { type: 'text/plain' }), ks = Object.keys(PLOT).filter(k => rows.some(r => r[1] === k)), pos = rows.some(r => r[1] === 'pos');
   box.innerHTML = `<h2>${esc(C.when(id / 1000).replace(/:\d\d$/, ''))}</h2><p>${it((s.t1 - s.t0) / 60, 0)} minuti, ${it(s.km, 1)} km${tr.src === 'demo' ? '. Dati simulati' : ''}</p>${tr.lean ? '<p>Viaggio di oltre 30 giorni fa: resta il riassunto, senza grafico, percorso e CSV.</p>' : ''}
-  <div class="row"><button class="go" id="share">Invia a Claude</button><button id="copy">Copia rapporto</button></div><p id="msg" role="status"></p><h2>Guida</h2><dl>${C.drive(s).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${ks.length ? `<h2>Grafico</h2><div class="row"><select id="tk" aria-label="Valore da mostrare">${ks.map(k => `<option value="${k}">${esc(C.META[k][0])}</option>`).join('')}</select></div><div class="plot" id="tp"></div><p id="tpi"></p>` : ''}${s.meteo && s.meteo.length ? `<p>Meteo: ${esc(s.meteo[0].text)}</p>` : ''}${pos ? `<h2>Percorso</h2><div class="plot">${C.sketch(rows, s.t0)}</div><p>Nord in alto. Verde: acceleratore premuto. Rosso: freno o rallentamento forte. Grigio: il resto o dato assente.</p>` + '<div class="row"><button id="gpx">Scarica GPX</button></div><p>È anche nel rapporto: Claude può disegnarlo con la quota. Chi riceve il rapporto vede dove sei stato.</p>' : ''}<h2>Eventi</h2>${evList(s.ev)}
+  <div class="row"><button class="go" id="share">Invia a Claude</button><button id="copy">Copia rapporto</button></div><p>Il file inviato contiene tutte le letture del viaggio; il testo copiato solo il riassunto.</p><p id="msg" role="status"></p><h2>Guida</h2><dl>${C.drive(s).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${ks.length ? `<h2>Grafico</h2><div class="row"><select id="tk" aria-label="Valore da mostrare">${ks.map(k => `<option value="${k}">${esc(C.META[k][0])}</option>`).join('')}</select></div><div class="plot" id="tp"></div><p id="tpi"></p>` : ''}${s.meteo && s.meteo.length ? `<p>Meteo: ${esc(s.meteo[0].text)}</p>` : ''}${pos ? `<h2>Percorso</h2><div class="plot">${C.sketch(rows, s.t0)}</div><p>Nord in alto. Verde: acceleratore premuto. Rosso: freno o rallentamento forte. Grigio: il resto o dato assente.</p>` + '<div class="row"><button id="gpx">Scarica GPX</button></div><p>È anche nel rapporto: Claude può disegnarlo con la quota. Chi riceve il rapporto vede dove sei stato.</p>' : ''}<h2>Eventi</h2>${evList(s.ev)}
   <details><summary>Testo del rapporto</summary><pre>${esc(txt)}</pre></details><div class="row">${tr.lean ? '' : '<button id="csv">Scarica CSV</button>'}${live ? '' : '<button id="del">Elimina viaggio</button>'}<button id="back">Tutti i viaggi</button></div>`;
   if ($('#tp')) ($('#tk').onchange = () => {
     const k = $('#tk').value, [n, u] = C.META[k], pr = C.profile(rows, k), at = plot($('#tp'), pr.p, pr.unit, n, PLOT[k]), v = pr.p.map(x => x[1]); $('#tpi').textContent = `Da ${it(Math.min(...v), dec(k))} a ${it(Math.max(...v), dec(k))} ${u.replace(/\.$/, '')}. Tocca il grafico per leggere un punto.`;

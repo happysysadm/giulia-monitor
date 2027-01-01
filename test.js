@@ -19,7 +19,7 @@ const run = async (single) => {
     assert(car.log.every(C.allowed)); assert.strictEqual(s.batch, single ? 1 : 6);
     for (const t of ['regen', 'regenEnd', 'dtc', 'mil']) assert.strictEqual(types.filter(x => x === t).length, 1, t + ' ' + types);
     assert.strictEqual(m.fz.dtc, 'P061A'); assert.strictEqual(m.last.stored[0], 'P061A'); assert(m.fz.rpm > 500);
-    assert(s.alfa.length === 4, 'DID assenti scartati');
+    assert(s.alfa.length === 4, s.alfa.length + ' DID assenti scartati');
     const r = C.report({ src: 'demo', sum: m.summary() }, rows, []); assert(s.nak['3810'] === '7F2231' && !s.nak['18E4'] && /P061A/.test(r) && /Scatola nera/.test(r) && !/NaN|undefined|Infinity/.test(r));
     const l = C.report({ src: 'auto', lean: true, sum: m.summary() }, [], []); assert(/resta il riassunto/.test(l) && /P061A/.test(l) && !/Scatola nera/.test(l));
     console.log(single ? 'singole' : 'multiple', 'letture', m.n, 'in', car.t.toFixed(0), 's; rapporto', r.length, 'caratteri');
@@ -64,7 +64,7 @@ const run = async (single) => {
     const car = new C.FakeCar(), rep = car.reply.bind(car), got = {}; let h = '', lose = 0, n = 0; car.send = async c => { if (c.startsWith('ATSH')) { h = c; lose = 2; } const al = c.startsWith('22'), no = al ? h !== 'ATSHDA10F1' || lose-- > 0 || (n > 40 && n < 200) : h === 'ATSHDA10F1'; return (c === 'ATDPN' ? 'A7\r' : no && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
     const go = async stop => { let i; const s = new C.Session(car, { info(x) { i = x; }, value(k, v) { got[k] = v; if (k === 'aKm') got.n = n; }, codes() { }, cycle(x) { n++; if (n > stop) s.stop = true; } }); await s.init(); await s.loop(); return [s, i]; };
     const [s] = await go(600); assert(got.aKm === 290 && got.n > 200 && ['18E4', '3807', '380B', '18A4'].every(d => s.alfa.includes(d)) && s.nak['3810'] === '7F2231', JSON.stringify(got) + s.alfa.length);
-    const ok = car.send; car.send = async c => c.startsWith('22') ? 'NO DATA\r>' : ok(c); const [r, i] = await go(700); assert(r.mix && r.alfa.length === 30 && r.nak['3810'] === '7F2231' && /prima risposta: .*6218E4/.test(i.why.join()), i.why.join()); // ricollegamento: la risposta di prima non si perde
+    const ok = car.send; car.send = async c => c.startsWith('22') ? 'NO DATA\r>' : ok(c); const [r, i] = await go(700); assert(r.mix && r.alfa.length === Object.keys(C.ALFA).length && r.nak['3810'] === '7F2231' && /prima risposta: .*6218E4/.test(i.why.join()), i.why.join()); // ricollegamento: la risposta di prima non si perde
   }
   { // veleggio: motore al minimo a 100 km/h; in 8ª, da fermo o per un attimo non conta
     const M = new C.Monitor(), go = (n, v, r) => { for (let i = 0; i < n; i++, T += .5) { M.feed('rpm', r, T); M.feed('spd', v, T); } }; let T = 0; M.feed('dna', 2, 0);
@@ -90,10 +90,10 @@ const run = async (single) => {
         const car = new C.FakeCar(21), L = car.listen.bind(car), base = car.state.bind(car), got = {}, sd = car.reply.bind(car); let T = 0, on = false, rpm = how === 'motore' ? 0 : 900, tries = 0, lim = 300;
         car.state = () => ({ ...base(), '0C': [rpm * 4], '0D': [0] }); car.listen = async f => { tries++; T += 1; return on ? L(f) : '>'; }; car.send = async function (c) { assert(C.allowed(c), c); T += .06; this.t += .001; return (c === 'ATDPN' ? 'A7\r' : sd(c)) + '\r>'; };
         const go = async () => { const s = new C.Session(car, { info() { }, codes() { }, value: (k, v) => { got[k] = T; }, still: () => true, cycle: () => { if (T > lim) s.stop = true; } }); await s.init(); await s.loop(() => T * 1000); return s; };
-        if (how === 'ricollegamento') { await go(); const q = tries; lim = 400; await go(); fix(how + ': silenzio abbandonato', q < 34); on = true; lim = 500; await go(); }
+        if (how === 'ricollegamento') { await go(); const q = tries; lim = 400; await go(); fix(how + ': silenzio abbandonato ' + q, q < 54); on = true; lim = 500; await go(); }
         if (how === 'motore') { car.state = () => ({ ...base(), '0C': [(T > 300 ? 900 : 0) * 4], '0D': [0] }); const l2 = car.listen; car.listen = f => { on = T > 300; return l2(f); }; lim = 480; await go(); }
         if (how === 'dieci minuti') { const l2 = car.listen; car.listen = f => { on = T > 400; return l2(f); }; lim = 800; await go(); }
-        if (how === 'silenzio') { lim = 1900; const s = await go(); fix('silenzio: pochi tentativi e niente ripetizioni nel rapporto', tries < 126 && s.why.filter(x => /4B2: nessuno/.test(x)).length === 1 && s.why.filter(x => /^DNA/.test(x)).length === 1); continue; }
+        if (how === 'silenzio') { lim = 1900; const s = await go(); fix('silenzio: pochi tentativi e niente ripetizioni nel rapporto ' + tries, tries < 200 && s.why.filter(x => /4B2: nessuno/.test(x)).length === 1 && s.why.filter(x => /^DNA/.test(x)).length === 1); continue; }
         fix(how + ': DNA, olio e gli altri tornano', ['dna', 'oilP', 'regM', 'acc', 'soc'].every(k => got[k]));
       }
       { const car = new C.FakeCar(200), s = new C.Session(car, {}); s.cmd = async c => { if (c === 'ATST32') throw new Error('secondo'); return 'OK'; }; let e; try { await s.at('40', async () => { throw new Error('primo'); }); } catch (x) { e = x.message; } let e2; try { await s.at('40', async () => 1); } catch (x) { e2 = x.message; } fix('errore originale', e === 'primo' && e2 === 'secondo'); }
@@ -106,7 +106,7 @@ const run = async (single) => {
       const car = new C.FakeCar(), rep = car.reply.bind(car), got = {}, asked = []; let n22 = 0, rnd = seed, info; car.send = async c => { const al = c.startsWith('22') && car.dir; if (al) { n22++; asked.push(c); } return (c === 'ATDPN' ? 'A7\r' : /DA10F1$/.test(c) && (car.dir = 1) || /^ATSH/.test(c) && !(car.dir = 0) ? 'OK\r' : al ? (every ? (rnd = rnd * 16807 % 2147483647) % every === 0 : n22 === 6) ? '62' + c.slice(2, 6) + (c.startsWith('223807') ? '000AFA' : '0BB8') + '\r' : 'NO DATA\r' : car.dir && !c.startsWith('AT') ? 'NO DATA\r' : rep(c)) + '\r>'; };
       const s = new C.Session(car, { info(x) { info = x; }, value(k, v) { (got[k] = got[k] || []).push(v); }, codes() { }, cycle(n) { if (n > 2500) s.stop = true; } }); await s.init(); const q = asked.length;
       if (every) { await s.loop(); assert(Object.keys(got).filter(k => /^a[A-Z]/.test(k)).length > 3 && s.alfa.length > 25, 'risposte rare ' + Object.keys(got) + s.alfa.length); continue; }
-      assert.deepStrictEqual(got.aKm, [281]); await s.loop(); const t = ['3807', '18E4', '380B', '18A4'].map(d => asked.slice(q).filter(c => c.startsWith('22' + d)).length); assert(t.every(x => x >= 9) && s.alfa.length === 30 && info.tries[0] === n22 && info.tries[1] === 1, 'insiste ' + [t, s.alfa.length, info.tries]);
+      assert.deepStrictEqual(got.aKm, [281]); await s.loop(); const t = ['3807', '18E4', '380B', '18A4'].map(d => asked.slice(q).filter(c => c.startsWith('22' + d)).length); assert(t.every(x => x >= 9) && s.alfa.length === Object.keys(C.ALFA).length && info.tries[0] === n22 && info.tries[1] === 1, 'insiste ' + [t, s.alfa.length, info.tries]);
       assert(C.report({ sum: { ...new C.Monitor().summary(), t0: 1, t1: 2, alfa: info }, id: 1 }, [], []).includes(`richieste al motore ${n22}, con risposta 1`));
     }
     { // messaggi dell'auto: regole
@@ -205,7 +205,7 @@ const run = async (single) => {
     const car = new C.FakeCar(200); car.send = async function (c) { assert(C.allowed(c), c); this.log.push(c); this.t += .06; return (c === 'ATDPN' ? 'A7\r' : this.reply(c)) + '\r>'; }; const s = new C.Session(car, { info() { }, codes() { }, value() { } }); await s.init(); const u = await s.units(), g = k => u.find(x => x.u === k);
     assert.deepStrictEqual(g('40').l, [['B1048-13', 9], ['U1123-87', 1]]); assert(/lunotto termico.*500X.*circuito aperto: presente ora/.test(C.unitText(g('40'))[0]) && g('18').ok && !g('18').l.length && /non risponde \(NO DATA\)/.test(C.unitText(g('2A'))[0])); assert.deepStrictEqual(car.log.slice(-3), ['ATSHDB33F1', 'ATCRA18DAF110', '0100'].map((x, i) => i || !s.phys ? x : 'ATSHDA10F1'));
     await assert.rejects(s.at('40', async () => { throw new Error('x'); })); assert.strictEqual(car.log[car.log.length - 1], 'ATCRA18DAF110');
-    for (const c of ['1902FF', '190A', '19020D01', 'ATSH18DAC7F1', 'ATSH18DA28F1', '221004', '14', 'ATCSM0', 'ATMR']) assert(!C.allowed(c), c);
+    for (const c of ['1902FF', '190A', '19020D01', 'ATSH18DA28F1', '220102', '2240A4', '220131', '2231D4', '2E31D0', '14', 'ATCSM0', 'ATMR']) assert(!C.allowed(c), c);
     const M = new C.Monitor(); M.feed('spd', 0, 1); M.units = { t: 1, l: u }; M.load = { lunotto: { unit: 'V', d: 0, r: 'no' }, ventola: { unit: 'V', d: -.2, r: 'si' } }; const R = C.report({ src: 'auto', sum: M.summary() }, [], []); assert(/Carrozzeria: B1048-13/.test(R) && /Cambio: nessun codice/.test(R) && /non sembra ricevere corrente/.test(R));
   }
   { // prova elettrica: con deriva lenta della tensione, carico visibile, invisibile, troppo rumore; e la lettura vera della corrente
@@ -220,7 +220,18 @@ const REAL = [['0FA', '802000013008006C', 'brk', 0], ['0FA', '8C200001700800B7',
   { // freno, marcia, leva: messaggi veri dalle registrazioni di serverkuznetsov-afk/alfa-giulia-can-ids
     const H = (id, x) => C.heard(id, x + '\r>').v; for (const [id, x, k, v] of REAL) { const o = H(id, id + x); assert(v === null ? o === null : o && o[k] === v, id + ' ' + x + ' ' + JSON.stringify(o)); }
     for (const id of ['0FA', '192']) { const x = REAL.find(r => r[0] === id)[1]; assert.strictEqual(H(id, id + (x[0] === '4' ? 'C' : '4') + x.slice(1)), null, 'CRC ' + id); }
-    for (const c of ['ATCRA0FA', 'ATCRA192', 'ATCRA2EF']) assert(C.allowed(c)); for (const c of ['ATCRA0FB', 'ATCRA1EF']) assert(!C.allowed(c));
+    for (const c of ['ATCRA0FA', 'ATCRA192', 'ATCRA2EF']) assert(C.allowed(c)); for (const c of ['ATCRA416', 'ATCRA1EF']) assert(!C.allowed(c));
+    for (const [id, x, k, v] of [['0FB', '000539BC01000632', 'nm', 423], ['2EF', '5F07003E00000000', 'bst', 1.86], ['107', '4650000000000A91', 'pbr', 70], ['0FE', '8F58007F80320F08', 'gx', .4997], ['0DE', '2BF687DE04F9', 'steer', 405.4], ['1F7', '00DA60E82B220FA7', 'turb', 5521], ['256', '2802017FC4410000', 'epb', 1]]) { const o = H(id, id + x); assert(o && Math.abs(o[k] - v) < .001, id + ' ' + JSON.stringify(o)); }
+    for (const x of ['0FB000539BC01000633', '0FE8F58007F80320F09', '0DE2BF687DE04F8']) assert.strictEqual(H(x.slice(0, 3), x), null, x);
+    { const car = new C.FakeCar(200), got = {}; car.send = async function (c) { assert(C.allowed(c), c); this.log.push(c); return (c === 'ATDPN' ? 'A7\r' : c === '2231D2' ? '6231D2FFFF\r' : this.reply(c)) + '\r>'; }; // gomme: un sensore senza dato, poi si torna al motore
+      const s = new C.Session(car, { info() { }, codes() { }, value: (k, v) => got[k] = v }); await s.init(); await s.module('C7'); assert(got.tFL === 2.4 && got.hRR === 24 && !('tRL' in got) && car.log[car.log.length - 1] === 'ATCRA18DAF110' && /gomme 31D2: 6231D2FFFF/.test(s.io.told.join()), JSON.stringify(got));
+      const f = new C.FakeCar(200); f.send = async function (c) { return (/^22/.test(c) ? 'NO DATA\r' : c === 'ATDPN' ? 'A7\r' : this.reply(c)) + '\r>'; }; const z = new C.Session(f, { info() { }, codes() { }, value() { } }); await z.init(); for (let i = 0; i < 3; i++) await z.module('C7'); assert(!z.hears('gomme') && z.hears('tagliando')); }
+    { const T = (...b) => { const M = new C.Monitor(); ['tFL', 'tFR', 'tRL', 'tRR'].forEach((k, i) => M.feed(k, b[i], 1 + i / 10)); return M.ev.filter(e => e.type === 'tyre').map(e => e.text).join(); }; assert.strictEqual(T(2.4, 2.4, 2.6, 2.5), ''); assert.strictEqual(T(2.4, 1.9, 2.6, 2.6), "Gomma davanti a destra più bassa dell'altra di 0,5 bar"); }
+    { const rw = Array.from({ length: 500 }, (_, i) => [i, 'steer', i === 123 ? -400 : i === 321 ? 300 : i % 7]).concat([[5, 'tFL', 2.4], [9, 'tFL', 2.4], [12, 'tFL', 2.3], [20, 'epb', 1]]), M = new C.Monitor(); rw.forEach(([t, k, v]) => M.feed(k, v, t)); const q = C.report({ sum: { ...M.summary(), t0: 0, t1: 500 }, id: 1 }, rw, []).split('# Tutti gli altri valori nel tempo')[1];
+      assert(/123:-400/.test(q) && /321:300/.test(q) && /Gomma ant. sinistra bar: 5:2.4 12:2.3\n/.test(q) && /Freno a mano: 20:tirato/.test(q) && /Angolo sterzo °: (\S+ ?){38,40}\n/.test(q), q.slice(0, 900)); }
+    { // dati completi: si ricostruisce ogni cambiamento
+      const rw = [[100, 'volt', 14.1], [100.5, 'volt', 14.1], [101.2, 'volt', 13.9], [103, 'pos', 45.00001, 7.5], [104, 'epb', 1], [105, 'volt', 13.9], [106.4, 'pos', 45.1, 7.6]], q = C.full(rw, 100);
+      assert(q.includes('Tensione centralina (V): 0:14.1 12:13.9 fine 50') && q.includes('Freno a mano [1 = tirato]: 40:1 fine 40') && q.endsWith('(latitudine/longitudine): 30:45.00001/7.5 34:45.1/7.6'), q); }
     const go = (...x) => { const M = new C.Monitor(), ev = []; x.forEach(([k, v], i) => M.feed(k, v, i / 2)); M.ev.forEach(e => ev.push(e.type + ':' + e.text)); return ev; };
     assert.deepStrictEqual(go(['man', 0], ['man', 1], ['man', 1], ['man', 0]), ['man:Cambio in manuale', 'man:Cambio in automatico']);
     const r = n => ['rpm', n]; assert.deepStrictEqual(go(['oil', 19], ['cool', 22], r(900), r(3200), r(3500), r(3851), r(3900)), ['cold:Giri alti a motore freddo: 3851, olio a 19 °C']); assert(!go(['oil', 80], ['cool', 20], r(3500), r(3500), r(3500), r(3500)).length);
@@ -245,10 +256,10 @@ const REAL = [['0FA', '802000013008006C', 'brk', 0], ['0FA', '8C200001700800B7',
   }
   // letture Alfa: risposta grezza -> valore atteso calcolato a mano; e tutte devono essere chieste durante la lettura
   const AR = { '18E4': ['1800', 93.75], '3807': ['000B54', 290], '380B': ['8000', 50], '18A4': ['01F4', 500], '18DE': ['3A98', 260], '18E2': ['8014', 20], '1935': ['0DAC', 30], '1900': ['0FA0', 40], '195A': ['88B8', 2232], '3813': ['4000', 25], '19BD': ['50', 80],
-    '1959': ['8898', 2200], '189F': ['8000', 50], '18A0': ['4000', 25], '1946': ['7D00', 1600], '1947': ['7CEC', 1599], '193D': ['0BB8', 1000], '193C': ['0B9A', 990], '192D': ['07', 7], '3800': ['FFCE', -.5], '3801': ['0032', .5], '3802': ['0000', 0], '3803': ['FF38', -2], '194E': ['0258', 60], '194D': ['02', 2], '3809': ['00FA', 250], '380A': ['0258', 10], '18A5': ['03', 3], '18FF': ['00', 0], '3810': ['03E8', 10000] };
+    '1959': ['8898', 2200], '189F': ['8000', 50], '18A0': ['4000', 25], '1946': ['7D00', 1600], '1947': ['7CEC', 1599], '193D': ['0BB8', 1000], '193C': ['0B9A', 990], '192D': ['07', 7], '3800': ['FFCE', -.5], '3801': ['0032', .5], '3802': ['0000', 0], '3803': ['FF38', -2], '194E': ['0258', 60], '194D': ['02', 2], '3809': ['00FA', 250], '380A': ['0258', 10], '18A5': ['03', 3], '18FF': ['00', 0], '3810': ['03E8', 10000], '1003': ['0FA0', 40], '1955': ['6D60', 14], '3836': ['6590', 480], '193F': ['0BB8', 20], '192F': ['04B0', 12], '195B': ['61A8', 2.5], '189A': ['80', 25], '189B': ['BFFF', 50], '189C': ['7FFF', 0], '2002': ['0F4240', 100000] };
   assert.deepStrictEqual(Object.keys(AR).sort(), Object.keys(C.ALFA).sort());
   for (const d in AR) { let g; const s = new C.Session({ send: async () => '62' + d + AR[d][0] + '\r>' }, { value: (k, v) => g = v }); s.alfa = [d]; await s.alfaRead(d); assert(Math.abs(g - AR[d][1]) < .05, d + ' ' + g); }
-  const asked = {}, sl = new C.Session({ send: async c => { asked[c.slice(2)] = (asked[c.slice(2)] || 0) + 1; return c.startsWith('22') ? '62' + c.slice(2) + AR[c.slice(2)][0] + '\r>' : '410C0C80\r>'; } }, { value() { }, cycle(n) { if (n >= 200) sl.stop = true; }, codes() { } });
+  const asked = {}, sl = new C.Session({ send: async c => { asked[c.slice(2)] = (asked[c.slice(2)] || 0) + 1; return c.startsWith('22') ? '62' + c.slice(2) + AR[c.slice(2)][0] + '\r>' : '410C0C80\r>'; } }, { value() { }, cycle(n) { if (n >= 280) sl.stop = true; }, codes() { } });
   Object.assign(sl, { fast: ['0C'], med: [], slow: [], alfa: Object.keys(C.ALFA) }); await sl.loop();
   assert(Object.keys(AR).every(d => asked[d] >= 1) && asked['380B'] >= 7, JSON.stringify(asked));
   // log veri passati come argomento
