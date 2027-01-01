@@ -79,7 +79,7 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button><button id="mute" aria-pressed="true">Voce sì</button></nav>
-<script src="core.js?19"></script><script src="gauge.js?7"></script>
+<script src="core.js?20"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -88,7 +88,7 @@ const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].in
 
 const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : C.WORD[k] ? C.WORD[k](v) : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '01/01 B'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '01/01 C'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = () => !T && !unsaved && !imp && !CP.on && Date.now() - pick > 120000;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm() && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -417,7 +417,7 @@ async function drawTrips() {
   box.innerHTML = `${unsaved ? `<h2>Viaggio non salvato</h2><p>${esc(unsaved.saveErr)} Non chiudere questa pagina: intanto puoi mettere al sicuro il rapporto.</p><div class="row"><button class="go" id="rescue">Invia il rapporto</button></div>` : ''}<h2>Viaggi</h2>${l.length ? `<ul class="keys">${l.map(x => `<li><button data-id="${x.id}">${esc(C.when(x.id / 1000).replace(/:\d\d$/, ''))}${x.src === 'demo' ? ' · simulato' : ''}<span>${it(x.sum.km, 0)} km${x.sum.regens.some(g => !g.cut && !g.lost) ? ' · FAP rigenerato' : x.sum.regens.length ? ' · FAP non completato' : ''}${x.sum.ev.some(e => e.sev === 2) ? ' · avvisi' : ''}</span></button></li>`).join('')}</ul>` : '<p>Ancora nessun viaggio. Collega la Giulia o importa i log di Car Scanner.</p>'}<p>Dopo 30 giorni di ogni viaggio resta solo il riassunto, per non riempire l'iPhone.</p><h2>Salute, ultimo viaggio</h2>${he.length ? `<ul>${he.map(x => `<li${x.bad ? ' style="color:var(--amber)"' : ''}>${esc(x.text)}</li>`).join('')}</ul>` : '<p>Serve un viaggio di almeno 3 km.</p>'}<h2>Rigenerazioni FAP</h2>${fl.length ? `<ul>${fl.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nessuna vista finora.</p>'}
   <div class="row"><label class="btn">Importa CSV di Car Scanner<input type="file" id="imp" accept=".csv,text/csv" multiple style="position:absolute;opacity:0;width:1px"></label></div><p id="impmsg" role="status"></p>`;
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openTrip(+b.dataset.id)); $('#imp').onchange = importa;
-  if (unsaved) $('#rescue').onclick = () => { const x = C.report({ src: unsaved.src, sum: unsaved.m.summary() }, unsaved.pend, []); (navigator.share ? navigator.share({ text: x }) : navigator.clipboard.writeText(x)).catch(() => { }); };
+  if (unsaved) $('#rescue').onclick = () => { const x = C.report({ src: unsaved.src, sum: unsaved.m.summary() }, unsaved.pend, []); const put = t => { const e = $('#impmsg'); if (e) e.textContent = t; }, copy = () => navigator.clipboard.writeText(x).then(() => put('Rapporto copiato: incollalo in una chat di Claude.'), () => put('Invio e copia non riusciti. Non chiudere la pagina e riprova.')); navigator.share ? navigator.share({ text: x }).catch(e => { if (e.name !== 'AbortError') return copy(); }) : copy(); };
 }
 async function importa(e) {
   let ok = 0; const no = [], put = t => { const e = $('#impmsg'); if (e) e.textContent = t; }; imp = true;
@@ -441,7 +441,8 @@ async function openTrip(id) {
     const k = $('#tk').value, [n, u] = C.META[k], pr = C.profile(rows, k), at = plot($('#tp'), pr.p, pr.unit, n, PLOT[k]), v = pr.p.map(x => x[1]); $('#tpi').textContent = `Da ${it(Math.min(...v), dec(k))} a ${it(Math.max(...v), dec(k))} ${u.replace(/\.$/, '')}. Tocca il grafico per leggere un punto.`;
     $('#tp').onpointermove = $('#tp').onpointerdown = at ? e => { const x = at(e); $('#tpi').textContent = `${it(x[0], 1)} ${pr.unit}: ${it(x[1], dec(k))} ${u}`; } : null;
   })();
-  const dl = (t, type, ext) => { const g = new File([t], name + ext, { type }); if (phone && navigator.canShare && navigator.canShare({ files: [g] })) return navigator.share({ files: [g] }).catch(() => { }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type })); a.download = name + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  const get = (t, type, ext) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type })); a.download = name + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  const dl = (t, type, ext) => { const g = new File([t], name + ext, { type }); if (phone && navigator.canShare && navigator.canShare({ files: [g] })) return navigator.share({ files: [g] }).catch(e => { if (e.name === 'AbortError') return; get(t, type, ext); msg('Condivisione non riuscita: provo a scaricare il file.'); }); get(t, type, ext); };
   if (pos) $('#gpx').onclick = () => dl(C.gpx(raw, name), 'application/gpx+xml', '.gpx');
   const msg = t => $('#msg').textContent = t, copy = () => navigator.clipboard.writeText(txt).then(() => msg('Rapporto copiato: incollalo in una chat di Claude.'), () => msg('Copia non permessa: apri "Testo del rapporto" e selezionalo.'));
   $('#copy').onclick = copy;
