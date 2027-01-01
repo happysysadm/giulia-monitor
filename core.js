@@ -150,7 +150,7 @@ const crc8 = b => { let c = 255; for (const x of b) { c ^= x; for (let i = 0; i 
 // Se il valore è da allarme (calm falso) servono `need` messaggi concordi: uno solo storto non deve far parlare l'app.
 const every = (l, f) => l.every(f) ? 1 : 0;
 const BUS = {
-  '4B2': { min: 4, ms: 1700, need: 3, good: b => { const x = ((b[2] & 63) << 2 | b[3] >> 6) - 40; return x > -40 && x <= 180; }, calm: v => v.oilP >= .8 && v.oil < 130 && !v.oilMin, f: l => ({ oil: Math.min(...l.map(b => ((b[2] & 63) << 2 | b[3] >> 6) - 40)), oilP: Math.max(...l.map(b => (b[0] & 1) << 7 | b[1] >> 1)) / 10, oilN: l[0][0] >> 3, oilMin: every(l, b => b[0] & 2) }) },
+  '4B2': { min: 4, ms: 1700, need: 3, good: b => { const x = ((b[2] & 63) << 2 | b[3] >> 6) - 40; return x > -40 && x <= 180; }, calm: v => v.oilP >= 1.8 && v.oil < 130 && !v.oilMin, f: l => ({ oil: Math.min(...l.map(b => ((b[2] & 63) << 2 | b[3] >> 6) - 40)), oilP: Math.max(...l.map(b => (b[0] & 1) << 7 | b[1] >> 1)) / 10, oilN: l[0][0] >> 3, oilMin: every(l, b => b[0] & 2) }) },
   '5AE': { min: 6, ms: 2400, need: 2, calm: v => !v.regM && !v.fapD && !v.oilLow, f: l => { const m = l.map(b => b[5] >> 2 & 7), o = { fapD: every(l, b => b[4] & 4), oilLow: every(l, b => b[3] & 4) }; if (m.every(x => x === m[0])) o.regM = m[0]; return o; } },
   '73C': { min: 8, ms: 1200, f: l => ({ acc: l[0][7] >> 4 & 7 }) },
   '41A': { min: 6, ms: 1200, good: b => (b[1] & 127) > 0 && (b[1] & 127) <= 100, f: l => ({ soc: l[0][1] & 127, amp: (l[0][4] << 4 | l[0][5] >> 4) / 10 - 250 }) },
@@ -263,7 +263,7 @@ class Session {
       const forms = [...A.flatMap(h => [[[...W, h], [...U, G], '1'], [[...W, h], [...U, G], '']]), [['ATAR', ...W, A[A.length - 1]], [...U, G, b11 ? 'ATCRA7E8' : 'ATCRA18DAF110'], ''], ...A.map(h => [[h], [G], ''])]; // la penultima toglie anche il filtro in ricezione
       for (const [on, off, tail] of this.io.alfa ? [this.io.alfa] : forms) {
         let x = ''; for (const a of on) { x = await this.cmd(a); if (!/OK/.test(x)) break; }
-        if (/OK/.test(x)) for (const d of on === forms[0][0] || this.io.alfa ? ['18E4', '3807', '18E4', '3807'] : ['18E4', '3807']) { x = await this.cmd('22' + d + tail); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = [on, off]; this.tail = tail; this.io.hit = `${on.join(' ')}${tail && ' +1'} ha risposto ${x.replace(/[\s>]+/g, ' ').trim().slice(0, 24)} a 22${d}`; break; } }
+        if (/OK/.test(x)) for (const d of on === forms[0][0] || this.io.alfa ? ['18E4', '3807', '18E4', '3807'] : ['18E4', '3807']) { x = await this.ask22(d + tail); if (parse(x).some(m => /^(62|7F22)/.test(m))) { this.mix = [on, off]; this.tail = tail; this.keep(d, x); this.io.hit = `${on.join(' ')}${tail && ' +1'} ha risposto ${x.replace(/[\s>]+/g, ' ').trim().slice(0, 24)} a 22${d}`; break; } }
         for (const a of off) await this.cmd(a);
         said.push(on.join(' ') + (tail && ' +1') + ' ' + x.replace(/[\s>]+/g, ' ').trim().slice(0, 24)); if (this.mix) break;
       }
@@ -271,6 +271,8 @@ class Session {
       if (this.mix) this.io.alfa = [...this.mix, this.tail]; else this.io.no = (this.io.no || 0) + 1; // ai ricollegamenti dello stesso viaggio si usa la forma che ha funzionato; dopo due giri a vuoto si rinuncia
       this.why.push('Alfa diretto: ' + said.join(', ')); if (this.io.hit) this.why.push('prima risposta: ' + this.io.hit);
     }
+    // Nessuna risposta alla prova: può rispondere di rado. Si insiste nel viaggio con la forma che ha funzionato il 01/01/27.
+    const guess = only && !this.phys && !this.mix && !b11; if (guess) { this.mix = [['ATAT0', 'ATSTFF', 'ATSHDA10F1'], ['ATST32', 'ATAT1', 'ATSHDB33F1']]; this.tail = ''; }
     if (!only) { await this.cmd('ATD'); for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.cmd(c); }
     for (let base = 0; base < 0xC0; base += 32) {
       let ms = [], more = false; for (let i = 0; i < 5 && !ms.length; i++) ms = parse(await this.cmd('01' + hx(base))).filter(m => m.startsWith('41' + hx(base)));
@@ -281,7 +283,7 @@ class Session {
     const has = l => l.filter(p => this.sup.has(p));
     this.fast = has(FAST); this.med = has(MED); this.slow = has(SLOW);
     this.alfa = this.phys || this.mix ? Object.keys(ALFA) : [];
-    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, mix: !!this.mix, proto: this.proto, why: this.why, nak: this.nak, tm: this.tm, missing: this.part ? [] : Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
+    this.on.info({ pid: this.sup.size, decoded: this.fast.length + this.med.length + this.slow.length, phys: this.phys, mix: !!this.mix && !guess, proto: this.proto, why: this.why, nak: this.nak, tm: this.tm, tries: this.io.tries, missing: this.part ? [] : Object.keys(PIDS).filter(p => !this.sup.has(p)).flatMap(p => PIDS[p][1].map(x => x[1])) });
     await this.codes();
   }
   // Richiesta con in coda il numero di risposte attese, imparato da una risposta normale: l'adattatore non aspetta a vuoto. Se due volte va meglio senza, si smette.
@@ -322,19 +324,28 @@ class Session {
     }
     return out;
   }
+  // Richieste al motore e risposte avute: nel rapporto dicono quanto spesso risponde
+  async ask22(d) { const n = this.io.tries = this.io.tries || [0, 0], x = await this.cmd('22' + d); n[0]++; if (parse(x).length) n[1]++; return x; }
+  // Tiene il valore se è presente e plausibile
+  keep(d, x) {
+    const m = parse(x).find(y => y.startsWith('62' + d)), A = ALFA[d]; let v = null;
+    if (m) { try { v = A[3](bytes(m).slice(3)); } catch (e) { } }
+    if (v === null || !(v >= A[4] && v <= A[5])) return false;
+    this.bad[d] = 0; delete this.nak[d]; this.on.value && this.on.value(A[0], v); return true;
+  }
   async alfaRead(...ds) {
+    const F = ['3807', '18E4', '380B', '18A4'].filter(d => this.alfa.includes(d)); if (this.hush && F.length) ds = [...new Set([F[(this.io.fq = (this.io.fq || 0) + 1) % F.length], ...ds])]; // dopo un silenzio si comincia a turno dai valori del FAP, i più utili
     const raw = {}; for (const a of this.mix ? this.mix[0] : []) await this.cmd(a);
-    for (const d of ds) { let x = await this.cmd('22' + d + this.tail); for (let i = 0; i < 2 && d === ds[0] && !parse(x).length; i++) x = await this.cmd('22' + d + this.tail); // dopo il cambio di indirizzo le prime richieste possono andare perse
-      if (this.tail && /7F2278/.test(x) && !x.includes('62' + d)) { this.tail = ''; x = await this.cmd('22' + d); } raw[d] = x; if (d === ds[0] && !parse(x).length) break; } // "aspetta": la risposta vera arriva dopo, non va contata
+    for (const d of ds) { let x = await this.ask22(d + this.tail); for (let i = 0; i < 2 && d === ds[0] && !parse(x).length; i++) x = await this.ask22(d + this.tail); // dopo il cambio di indirizzo le prime richieste possono andare perse
+      if (this.tail && /7F2278/.test(x) && !x.includes('62' + d)) { this.tail = ''; x = await this.ask22(d); } raw[d] = x; if (d === ds[0] && !parse(x).length) break; } // "aspetta": la risposta vera arriva dopo, non va contata
     for (const a of this.mix ? this.mix[1] : []) await this.cmd(a);
     if (this.mix) await this.wake();
-    if (!ds.some(d => parse(raw[d] || '').length)) { this.nak[ds[0]] = this.nak[ds[0]] || (raw[ds[0]] || '').replace(/[\s>]+/g, ' ').trim().slice(0, 24); this.next = this.n + (this.hush = Math.min(512, this.hush * 2 || 16)); return; } // tace tutta la centralina: nessun valore si scarta, si riprova più tardi
+    if (!ds.some(d => parse(raw[d] || '').length)) { this.nak[ds[0]] = this.nak[ds[0]] || (raw[ds[0]] || '').replace(/[\s>]+/g, ' ').trim().slice(0, 24); this.next = this.n + (this.hush = Math.min(this.io.tries[1] ? 128 : 512, this.hush * 2 || 16)); return; } // tace tutta la centralina: nessun valore si scarta, si riprova più tardi
     this.hush = 0;
     for (const d of ds) {
-      const m = parse(raw[d]).find(x => x.startsWith('62' + d)), A = ALFA[d]; let v = null;
-      if (m) { try { v = A[3](bytes(m).slice(3)); } catch (e) { } }
-      if (v !== null && v >= A[4] && v <= A[5]) { this.bad[d] = 0; delete this.nak[d]; this.on.value(A[0], v); }
-      else if ((this.nak[d] = raw[d].replace(/[\s>]+/g, ' ').trim().slice(0, 24), this.bad[d] = (this.bad[d] || 0) + 1) >= 3) this.alfa = this.alfa.filter(x => x !== d); // assente o non plausibile: meglio nessun numero
+      if (raw[d] === undefined || this.keep(d, raw[d])) continue;
+      if (!parse(raw[d]).length && this.io.tries[1] * 2 < this.io.tries[0]) { this.nak[d] = this.nak[d] || raw[d].replace(/[\s>]+/g, ' ').trim().slice(0, 24); continue; } // centralina che risponde di rado: un silenzio non vuol dire che il dato manca
+      if ((this.nak[d] = raw[d].replace(/[\s>]+/g, ' ').trim().slice(0, 24), this.bad[d] = (this.bad[d] || 0) + 1) >= 3) this.alfa = this.alfa.filter(x => x !== d); // assente o non plausibile: meglio nessun numero
     }
   }
   // Ascolto: nulla viene trasmesso all'auto. Ogni giro DNA, olio e un altro messaggio; chi tace tre volte di fila viene lasciato perdere.
@@ -507,8 +518,10 @@ class Monitor {
   // Valori dai messaggi dell'auto. Gli allarmi valgono solo dopo aver visto almeno una volta il valore normale: se la posizione fosse sbagliata, meglio zitti.
   car2(k, v, t, f) {
     const q = this.q = this.q || {}, twice = (n, x) => { q[n] = x ? (q[n] || 0) + 1 : 0; return q[n] === 2; };
-    if (k === 'oilP' && v >= 1) q.okP = true; if (k === 'oilLow' && !v) q.okL = true;
-    if ((k === 'oilP' && v < .8 && q.okP) || (k === 'oilLow' && v && q.okL)) q.low = { t, car: k === 'oilLow' };
+    if (k === 'oilP' && this.v.rpm === 0 && v <= 1.3) q.off = Math.min(v, q.off === undefined ? v : q.off); // il 01/01/27 a motore spento segnava 1 bar: forse comprende la pressione dell'aria, quindi si conta da lì
+    const low = (q.off || 0) + .8;
+    if (k === 'oilP' && v >= low + .2) q.okP = true; if (k === 'oilLow' && !v) q.okL = true;
+    if ((k === 'oilP' && v < low && q.okP) || (k === 'oilLow' && v && q.okL)) q.low = { t, car: k === 'oilLow' };
     if (k === 'rpm') { // con lo Start&Stop la pressione va a zero: conta solo se il motore girava prima e gira ancora dopo
       if (q.low) { const l = q.low; q.low = null; if (v > 500 && q.run && l.t - q.run > 10 && t - l.t < 8 && !(t - q.said < 300)) { q.said = t; this.event(t, 'oilP', 2, l.car ? "L'auto segnala pressione olio bassa" : `Pressione olio bassa: ${f(this.v.oilP, 1)} bar`, 'Attenzione. Pressione olio bassa. Appena puoi fermati in sicurezza e spegni il motore.'); } }
       if (v > 500) q.run = q.run || t; else q.run = null;
@@ -689,7 +702,7 @@ function report(trip, rows, others) {
   if (s.missing && s.missing.length) L.push('Non forniti dalla centralina (non dedurli): ' + s.missing.filter(x => x !== 'Temperatura olio' || !s.st.oil).join(', '));
   if (s.alfa) { // risposte grezze raggruppate: servono a capire se la centralina rifiuta o non sente
     const by = {}; for (const d in s.alfa.nak) (by[s.alfa.nak[d] || 'vuota'] = by[s.alfa.nak[d] || 'vuota'] || []).push(d);
-    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : s.alfa.mix ? 'accettato solo per i valori Alfa' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2] === 1).length} su ${Object.keys(ALFA).length}` + (s.alfa.tm && s.alfa.tm.hint[1] ? `\nRichieste con numero di risposte: ${num(s.alfa.tm.hint[0] / s.alfa.tm.hint[1], 0)} ms, normali ${num(s.alfa.tm.plain[0] / s.alfa.tm.plain[1], 0)} ms${s.alfa.tm.off ? '; disattivate dopo due vuoti' : ''}` : '') + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
+    L.push(`Valori Alfa: indirizzo diretto alla centralina ${s.alfa.phys ? 'accettato' : s.alfa.mix || (s.alfa.tries && s.alfa.tries[1]) ? 'accettato solo per i valori Alfa' : 'NON accettato'}, protocollo ${s.alfa.proto || 'non noto'}${(s.alfa.why || []).length ? ' (' + s.alfa.why.join('; ') + ')' : ''}, letti ${Object.keys(s.st).filter(k => META[k][2] === 1).length} su ${Object.keys(ALFA).length}${s.alfa.tries ? `; richieste al motore ${s.alfa.tries[0]}, con risposta ${s.alfa.tries[1]}` : ''}` + (s.alfa.tm && s.alfa.tm.hint[1] ? `\nRichieste con numero di risposte: ${num(s.alfa.tm.hint[0] / s.alfa.tm.hint[1], 0)} ms, normali ${num(s.alfa.tm.plain[0] / s.alfa.tm.plain[1], 0)} ms${s.alfa.tm.off ? '; disattivate dopo due vuoti' : ''}` : '') + Object.keys(by).map(a => `\nRisposta "${a}" a: ${by[a].join(' ')}`).join(''));
   }
   if (s.units) L.push(`\n# Altre centraline (servizio 19), lette il ${when(s.units.t)}\n` + s.units.l.filter(x => UNITS[x.u]).map(x => `${UNITS[x.u]}: ${x.ok && !x.l.length ? 'nessun codice' : unitText(x).join('; ')}`).join('\n') + '\nNessun codice non vuol dire che un componente funzioni: un fusibile o un filamento interrotto può non essere segnalato.');
   if (s.load) L.push('\n# Prova elettrica da fermo\n' + loadText(s.load));

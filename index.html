@@ -79,7 +79,7 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button><button id="mute" aria-pressed="true">Voce sì</button></nav>
-<script src="core.js?20"></script><script src="gauge.js?7"></script>
+<script src="core.js?21"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -88,7 +88,7 @@ const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].in
 
 const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : C.WORD[k] ? C.WORD[k](v) : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '01/01 C'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '01/01 D'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = () => !T && !unsaved && !imp && !CP.on && Date.now() - pick > 120000;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm() && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -247,7 +247,7 @@ async function begin(src, io) {
     try {
       if (io.open) { $('#link').textContent = 'Collegamento…'; await Promise.race([io.open(), new Promise((_, no) => { me.go = () => no(new Error('Collegamento interrotto')); setTimeout(me.go, 20000); })]); }
       me.s = new C.Session(io, {
-        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, mix: i.mix, proto: i.proto, why: i.why, nak: i.nak, tm: i.tm }; }, value: me.rec, busy: () => m.busy(me.now()), still: () => m.still(me.now()), note: x => { if (me.nota !== x) m.event(me.now(), 'note', 0, me.nota = x); },
+        info: i => { me.info = i; m.missing = i.missing; m.alfa = { phys: i.phys, mix: i.mix, proto: i.proto, why: i.why, nak: i.nak, tm: i.tm, tries: i.tries }; }, value: me.rec, busy: () => m.busy(me.now()), still: () => m.still(me.now()), note: x => { if (me.nota !== x) m.event(me.now(), 'note', 0, me.nota = x); },
         codes: async c => { const f = m.codes(c, me.known, me.now()); const l = c.full ? [...new Set([...c.stored, ...c.pending, ...c.permanent])] : [...me.known, ...f]; if (l.join() !== me.known.join()) { me.known = l; if (src !== 'demo') localStorage.setItem('known', JSON.stringify(l)); } if (f.length || (c.stored.length && !m.fz)) { m.fz = await me.s.freeze() || m.fz; } drawErr(); },
         cycle: () => { if (me.lost) { me.lost.text += `; dati ripresi dopo ${Math.round((Date.now() - me.carAt) / 1000)} s`; me.lost = null; } fails = 0; me.live = true; me.carAt = Date.now(); if (me.stop) me.s.stop = true; }
       });
