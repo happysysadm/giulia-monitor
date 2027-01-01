@@ -73,9 +73,9 @@ for (const d in ALFA) META[ALFA[d][0]] = [ALFA[d][1], ALFA[d][2], 1];
 META.boost = ['Turbo', 'bar']; META.hp = ['Potenza stimata', 'CV'];
 META.alt = ['Quota (GPS)', 'm s.l.m.']; META.gLon = ['g accelerazione/frenata', 'g']; META.gTot = ['g totale (telefono)', 'g']; META.gLat = ['g in curva (GPS, + a destra)', 'g']; META.slope = ['Pendenza (GPS)', '%']; META.gear = ['Marcia stimata', '']; META.dna = ['Modalità DNA', ''];
 // Dai messaggi che l'auto trasmette da sola e dal cambio: il 2 vuol dire "posizione letta in BACCAble, da verificare su quest'auto"
-for (const [k, n, u] of [['oilP', 'Pressione olio', 'bar'], ['oilN', 'Livello olio (codice grezzo)', ''], ['oilMin', 'Olio al minimo', ''], ['oilLow', 'Spia pressione olio', ''], ['regM', 'Tipo di rigenerazione', ''], ['fapD', 'Spia FAP sporco', ''], ['soc', 'Carica batteria', '%'], ['amp', 'Corrente batteria', 'A'], ['acc', 'ACC', ''], ['wdw', 'Lunotto termico', ''], ['ac', 'Compressore clima', ''], ['doors', 'Porte e cofano', ''], ['zfT', 'Temperatura cambio', '°C']]) META[k] = [n, u, 2];
+for (const [k, n, u] of [['oilP', 'Pressione olio', 'bar'], ['oilN', 'Livello olio (codice grezzo)', ''], ['oilMin', 'Olio al minimo', ''], ['oilLow', 'Spia pressione olio', ''], ['regM', 'Tipo di rigenerazione', ''], ['fapD', 'Spia FAP sporco', ''], ['soc', 'Carica batteria', '%'], ['amp', 'Corrente batteria', 'A'], ['acc', 'ACC', ''], ['wdw', 'Lunotto termico', ''], ['ac', 'Compressore clima', ''], ['doors', 'Porte e cofano', ''], ['zfT', 'Temperatura cambio', '°C'], ['brk', 'Pedale freno', ''], ['gearR', 'Marcia letta', ''], ['man', 'Cambio', '']]) META[k] = [n, u, 2];
 const ACC = ['spento', 'pronto', 'in uso', 'in uso, frena', 'in uso, acceleri tu', 'annullato', 'in uso', 'in uso, acceleri tu'], DOORS = ['portiera guida', 'portiera passeggero', 'portiera dietro a sinistra', 'portiera dietro a destra', 'baule', 'cofano'], REG = ['nessuna', 'FAP, bassa', 'FAP, alta', 'NSC, ossidi di azoto', 'NSC, zolfo', 'SCR, riscaldamento', 'nessuna', 'non nota'];
-const WORD = { acc: v => ACC[v], regM: v => REG[v], doors: v => DOORS.filter((_, i) => v >> i & 1).join(', ') || 'chiuse' }; for (const k of ['wdw', 'ac', 'fapD', 'oilLow', 'oilMin']) WORD[k] = v => v ? 'sì' : 'no';
+const WORD = { acc: v => ACC[v], regM: v => REG[v], doors: v => DOORS.filter((_, i) => v >> i & 1).join(', ') || 'chiuse', brk: v => v ? 'premuto' : 'rilasciato', man: v => v ? 'manuale' : 'automatico', gearR: v => v === -2 ? 'P' : v === -1 ? 'R' : v === 0 ? 'N' : String(v) }; for (const k of ['wdw', 'ac', 'fapD', 'oilLow', 'oilMin']) WORD[k] = v => v ? 'sì' : 'no';
 const DNA = ['n (Natural)', 'd (Dynamic)', 'a (Advanced Efficiency)', 'Race'];
 const PHONE = ['alt', 'gTot', 'gLat', 'slope'], DERIVED = ['boost', 'hp', 'gLon', 'slope', 'gear']; // non sono letture dell'auto
 // Giri/min per ogni km/h dalla 1ª all'8ª: rapporti ZF 8HP, scala misurata su 10.000 letture di quest'auto (8ª 13,80, 7ª 17,72, 6ª 21,55)
@@ -89,7 +89,7 @@ const MED = Object.keys(PIDS).filter(p => !FAST.includes(p) && !SLOW.includes(p)
 const ALARM = ['05', '5C', '42', '7C']; // liquido, olio, tensione, FAP
 
 // Lista chiusa: tutto ciò che non legge viene rifiutato prima di arrivare all'auto.
-const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|01(?:[0-9A-F]{2}){1,6}[1-9A-F]?|02[0-9A-F]{2}00|03|07|0A|ATTP6|ATCSM1|ATCAF[01]|ATH1|ATCRA(?:384|4B2|5AE|73C|41A|4B1)|ATMA|ATSH18DA(?:01|18|1F|2A|40|60)F1|ATCRA18DAF1(?:01|18|1F|2A|40|60)|19020D|22(?:0518|0540|04FE|1005))$/;
+const READ_ONLY = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATAT[01]|ATAR|ATSP[067]|ATDPN|ATCP18|ATSHDA10F1|ATSH18DA10F1|ATSHDB33F1|ATCRA18DAF110|ATST(?:32|FF)|ATSH7E0|ATSH7DF|ATCRA7E8|ATD|ATRV|01(?:[0-9A-F]{2}){1,6}[1-9A-F]?|02[0-9A-F]{2}00|03|07|0A|ATTP6|ATCSM1|ATCAF[01]|ATH1|ATCRA(?:0FA|192|2EF|384|4B2|5AE|73C|41A|4B1)|ATMA|ATSH18DA(?:01|18|1F|2A|40|60)F1|ATCRA18DAF1(?:01|18|1F|2A|40|60)|19020D|22(?:0518|0540|04FE|1005))$/;
 const allowed = c => READ_ONLY.test(c) || (/^22[0-9A-F]{4}1?$/.test(c) && c.slice(2, 6) in ALFA); // la cifra in coda è il numero di risposte da attendere
 
 // Altre centraline raggiungibili dai piedini 6 e 14: indirizzi letti nel codice di BACCAble e serverkuznetsov-afk/alfa-giulia-can-ids. ABS, airbag, clima e parcheggio sono su altri piedini.
@@ -149,8 +149,14 @@ const crc8 = b => { let c = 255; for (const x of b) { c ^= x; for (let i = 0; i 
 // Messaggi che l'auto trasmette da sola: posizioni lette in BACCAble (gaucho1978). min = byte necessari, ms = attesa massima.
 // Se il valore è da allarme (calm falso) servono `need` messaggi concordi: uno solo storto non deve far parlare l'app.
 const every = (l, f) => l.every(f) ? 1 : 0;
+// Freno, marcia e leva: verificati sulle registrazioni OBD di serverkuznetsov-afk/alfa-giulia-can-ids (Giulia 2017, cambio ZF 8HP); da confermare sul 2.2 diesel. Anche lì a motore spento l'olio segna 1 bar: si toglie.
+// Leva (192): 4 a riposo, 6 in avanti, 9 indietro, C in manuale; A e B sono i colpi + e -, che durano un attimo e si saltano.
+const seal = b => [...b, crc8(b)].map(hx).join(''), signed = b => crc8(b.slice(0, -1)) === b[b.length - 1];
 const BUS = {
-  '4B2': { min: 4, ms: 1700, need: 3, good: b => { const x = ((b[2] & 63) << 2 | b[3] >> 6) - 40; return x > -40 && x <= 180; }, calm: v => v.oilP >= 1.8 && v.oil < 130 && !v.oilMin, f: l => ({ oil: Math.min(...l.map(b => ((b[2] & 63) << 2 | b[3] >> 6) - 40)), oilP: Math.max(...l.map(b => (b[0] & 1) << 7 | b[1] >> 1)) / 10, oilN: l[0][0] >> 3, oilMin: every(l, b => b[0] & 2) }) },
+  '0FA': { min: 8, ms: 400, good: signed, f: l => ({ brk: l[0][0] >> 3 & 1 }) },
+  '2EF': { min: 5, ms: 600, good: b => b[0] >> 4 < 11 || b[0] >> 4 === 15, f: l => ({ gearR: [0, 1, 2, 3, 4, 5, 6, -1, 7, 8, 8][l[0][0] >> 4] ?? -2 }) },
+  '192': { min: 5, ms: 900, good: b => signed(b) && [4, 6, 9, 12].includes(b[0] >> 4), f: l => ({ man: l[0][0] >> 4 === 12 ? 1 : 0 }) },
+  '4B2': { min: 4, ms: 1700, need: 3, good: b => { const x = ((b[2] & 63) << 2 | b[3] >> 6) - 40; return x > -40 && x <= 180; }, calm: v => v.oilP >= .8 && v.oil < 130 && !v.oilMin, f: l => ({ oil: Math.min(...l.map(b => ((b[2] & 63) << 2 | b[3] >> 6) - 40)), oilP: Math.max(0, Math.max(...l.map(b => (b[0] & 1) << 7 | b[1] >> 1)) - 10) / 10, oilN: l[0][0] >> 3, oilMin: every(l, b => b[0] & 2) }) },
   '5AE': { min: 6, ms: 2400, need: 2, calm: v => !v.regM && !v.fapD && !v.oilLow, f: l => { const m = l.map(b => b[5] >> 2 & 7), o = { fapD: every(l, b => b[4] & 4), oilLow: every(l, b => b[3] & 4) }; if (m.every(x => x === m[0])) o.regM = m[0]; return o; } },
   '73C': { min: 8, ms: 1200, f: l => ({ acc: l[0][7] >> 4 & 7 }) },
   '41A': { min: 6, ms: 1200, good: b => (b[1] & 127) > 0 && (b[1] & 127) <= 100, f: l => ({ soc: l[0][1] & 127, amp: (l[0][4] << 4 | l[0][5] >> 4) / 10 - 250 }) },
@@ -356,7 +362,7 @@ class Session {
   get ears() { return !(this.io.dnaNo >= 4) || this.hears('zf') || Object.keys(BUS).some(id => this.hears(id)); }
   async dna() {
     const io = this.io, r = TURN.filter(id => this.hears(id)), ids = [], txt = x => x.replace(/[\s>]+/g, ' ').trim().slice(0, 40); io.dnaNo = io.dnaNo || 0; io.raw = io.raw || {}; io.told = io.told || [];
-    if (io.dnaNo < 2) ids.push('384'); if (this.hears('4B2')) ids.push('4B2'); if (r.length) ids.push(r[(io.turn = (io.turn || 0) + 1) % r.length]);
+    ids.push(...['0FA', '2EF', '192'].filter(id => this.hears(id))); if (io.dnaNo < 2) ids.push('384'); if (this.hears('4B2')) ids.push('4B2'); if (r.length) ids.push(r[(io.turn = (io.turn || 0) + 1) % r.length]);
     if (ids.length) {
       let bad = ''; const out = []; for (const c of ['ATTP6', 'ATCSM1', 'ATCAF0', 'ATH1']) { const x = await this.cmd(c); if (!/OK/.test(x)) { bad = c + ' ' + x; break; } }
       for (const id of ids) { let x = bad; if (!x) { const c = 'ATCRA' + id; x = await this.cmd(c); x = /OK/.test(x) ? await io.listen(b => id === '384' ? dna384(b) !== null : heard(id, b).ok, id === '384' ? 900 : BUS[id].ms) : c + ' ' + x; } out.push([id, x]); }
@@ -504,7 +510,7 @@ class Monitor {
     if (k === 'aDpf') { // quasi pieno: due letture di fila; soglia provvisoria, la scala va ancora confrontata con una rigenerazione vera
       if (v < 60) this.fullT = this.full1 = undefined; else if (v >= 85 && v <= 400 && !(this.c.regen && this.c.regen.on)) { if (this.full1 && !this.fullT) { this.fullT = t; this.event(t, 'fap', 1, `FAP quasi pieno: ${f(v)}%`, `Filtro antiparticolato quasi pieno, ${f(v)} per cento. La rigenerazione è vicina.`); } this.full1 = true; } else this.full1 = undefined;
     }
-    if (k === 'rpm' && (t - this.at.oil < 120 ? this.v.oil : this.v.cool) < 60 && t - this.at.cool < 60 && this.hold('rush', v > 3000, v < 2000, t, 1) === 'on' && !(t - this.rushed < 600)) { this.rushed = t; this.voice(t, 'Motore ancora freddo: meglio non tirare.'); }
+    if (k === 'rpm' && (t - this.at.oil < 120 ? this.v.oil : this.v.cool) < 60 && t - this.at.cool < 60 && this.hold('rush', v > 3000, v < 2000, t, 1) === 'on' && !(t - this.rushed < 600)) { this.rushed = t; this.event(t, 'cold', 0, `Giri alti a motore freddo: ${f(v)}, ${t - this.at.oil < 120 ? 'olio' : 'acqua'} a ${f(t - this.at.oil < 120 ? this.v.oil : this.v.cool)} °C`, 'Motore ancora freddo: meglio non tirare.'); }
     if (k === 'cool' && this.hold('hot', v >= 108, v <= 103, t, 5) === 'on') this.event(t, 'cool', 2, `Liquido motore a ${f(v)} °C`, `Attenzione. Temperatura motore ${f(v)} gradi.`);
     if (k === 'oil' && this.hold('oil', v >= 130, v <= 122, t, 0) === 'on') this.event(t, 'oil', 2, `Olio motore a ${f(v)} °C`, `Attenzione. Temperatura olio ${f(v)} gradi.`);
     if (k === 'volt') {
@@ -518,10 +524,9 @@ class Monitor {
   // Valori dai messaggi dell'auto. Gli allarmi valgono solo dopo aver visto almeno una volta il valore normale: se la posizione fosse sbagliata, meglio zitti.
   car2(k, v, t, f) {
     const q = this.q = this.q || {}, twice = (n, x) => { q[n] = x ? (q[n] || 0) + 1 : 0; return q[n] === 2; };
-    if (k === 'oilP' && this.v.rpm === 0 && v <= 1.3) q.off = Math.min(v, q.off === undefined ? v : q.off); // il 01/01/27 a motore spento segnava 1 bar: forse comprende la pressione dell'aria, quindi si conta da lì
-    const low = (q.off || 0) + .8;
-    if (k === 'oilP' && v >= low + .2) q.okP = true; if (k === 'oilLow' && !v) q.okL = true;
-    if ((k === 'oilP' && v < low && q.okP) || (k === 'oilLow' && v && q.okL)) q.low = { t, car: k === 'oilLow' };
+    if (k === 'man' && v !== q.man) { if (q.man !== undefined || v) this.event(t, 'man', 0, 'Cambio in ' + WORD.man(v)); q.man = v; }
+    if (k === 'oilP' && v >= .8) q.okP = true; if (k === 'oilLow' && !v) q.okL = true;
+    if ((k === 'oilP' && v < .5 && q.okP) || (k === 'oilLow' && v && q.okL)) q.low = { t, car: k === 'oilLow' };
     if (k === 'rpm') { // con lo Start&Stop la pressione va a zero: conta solo se il motore girava prima e gira ancora dopo
       if (q.low) { const l = q.low; q.low = null; if (v > 500 && q.run && l.t - q.run > 10 && t - l.t < 8 && !(t - q.said < 300)) { q.said = t; this.event(t, 'oilP', 2, l.car ? "L'auto segnala pressione olio bassa" : `Pressione olio bassa: ${f(this.v.oilP, 1)} bar`, 'Attenzione. Pressione olio bassa. Appena puoi fermati in sicurezza e spegni il motore.'); } }
       if (v > 500) q.run = q.run || t; else q.run = null;
@@ -686,20 +691,35 @@ function table(rows, from, to, step, keys) {
   for (const [t, k, v] of rows) {
     if (t < from || t > to || !keys.includes(k)) continue;
     const i = Math.floor((t - from) / step), b = bins.get(i) || bins.set(i, {}).get(i), c = b[k] || (b[k] = [0, 0, -Infinity]);
-    c[0]++; c[1] += v; if (v > c[2]) c[2] = v;
+    c[3] = v; c[0]++; c[1] += v; if (v > c[2]) c[2] = v;
   }
-  return ['s,' + keys.join(','), ...[...bins].sort((a, b) => a[0] - b[0]).map(([i, b]) => [Math.round(i * step), ...keys.map(k => b[k] ? num(k === 'maf' || k === 'boost' ? b[k][2] : b[k][1] / b[k][0]) : '')].join(','))].join('\n');
+  return ['s,' + keys.join(','), ...[...bins].sort((a, b) => a[0] - b[0]).map(([i, b]) => [Math.round(i * step), ...keys.map(k => b[k] ? WORD[k] ? WORD[k](k === 'brk' ? b[k][2] : b[k][3]) : k === 'gear' ? b[k][3] : num(k === 'maf' || k === 'boost' ? b[k][2] : b[k][1] / b[k][0]) : '')].join(','))].join('\n');
 }
 // Testo compatto per Claude: numeri già riassunti, mai valori inventati al posto dei mancanti.
-// Percorso per il rapporto: al massimo 600 punti, partenza e arrivo sempre compresi. Quota e velocità sono le ultime lette; g è il valore più forte dal punto precedente.
+// Pedale dell'acceleratore a riposo: il minimo del viaggio (circa 20%)
+const rest = rows => rows.reduce((a, r) => r[1] === 'ped' ? Math.min(a, r[2]) : a, 25);
+// Percorso per il rapporto: al massimo 600 punti, partenza e arrivo sempre compresi. Quota, velocità, pedale e cambio sono gli ultimi letti; g è il valore più forte dal punto precedente.
 function route(rows, t0) {
-  const tot = rows.filter(r => r[1] === 'pos').length, n = Math.min(600, tot), keep = new Set(Array.from({ length: n }, (_, i) => n > 1 ? Math.round(i * (tot - 1) / (n - 1)) : 0)), out = [], v = {}; let i = 0;
+  const tot = rows.filter(r => r[1] === 'pos').length, n = Math.min(600, tot), keep = new Set(Array.from({ length: n }, (_, i) => n > 1 ? Math.round(i * (tot - 1) / (n - 1)) : 0)), out = [], v = {}, at = {}, up = rest(rows) + 2; let i = 0;
   for (const [t, k, x, y] of rows) {
-    if (k === 'alt' || k === 'spd') v[k] = x.toFixed(0);
-    else if (k === 'gLon' || k === 'gLat') { if (v[k] === undefined || Math.abs(x) > Math.abs(v[k])) v[k] = x; }
-    else if (k === 'pos' && keep.has(i++)) { const g = k => v[k] === undefined ? '' : v[k].toFixed(2); out.push([Math.round(t - t0), x.toFixed(5), y.toFixed(5), v.alt, v.spd, g('gLon'), g('gLat')].join(',')); delete v.gLon; delete v.gLat; }
+    if (k === 'gLon' || k === 'gLat') { if (v[k] === undefined || Math.abs(x) > Math.abs(v[k])) v[k] = x; if (k === 'gLon' && x < -.15 && v.ped <= up && t - at.ped < 3) v.slow = 1; }
+    else if (k === 'brk') v.brk = Math.max(x, v.brk || 0);
+    else if (k !== 'pos') { v[k] = x; at[k] = t; }
+    else if (keep.has(i++)) {
+      const f = (k, d) => v[k] === undefined ? '' : v[k].toFixed(d), brk = v.brk ? 'sì' : v.slow ? 'probabile' : v.brk === 0 ? 'no' : '', gear = t - at.gearR < 2 ? WORD.gearR(v.gearR) : t - at.gear < 2 ? v.gear + '~' : '';
+      out.push([Math.round(t - t0), x.toFixed(5), y.toFixed(5), f('alt', 0), f('spd', 0), f('gLon', 2), f('gLat', 2), t - at.ped < 3 ? f('ped', 0) : '', brk, gear, v.man === undefined ? '' : WORD.man(v.man)].join(',')); for (const k of ['gLon', 'gLat', 'brk', 'slow']) delete v[k];
+    }
   }
   return out;
+}
+// Disegno del percorso senza mappe né rete: nord in alto, verde = acceleratore premuto, rosso = freno o rallentamento forte, grigio = il resto
+function sketch(rows, t0) {
+  const p = route(rows, t0).map(x => x.split(',')), up = rest(rows) + 2; if (p.length < 2) return '';
+  const la = p.map(x => +x[1]), lo = p.map(x => +x[2]), c = Math.cos(la[0] * Math.PI / 180), a = Math.max(...la), o = Math.min(...lo), w = (Math.max(...lo) - o) * c, h = a - Math.min(...la), k = 300 / Math.max(w, h, 2e-4), X = i => (20 + (lo[i] - o) * c * k).toFixed(1), Y = i => (20 + (a - la[i]) * k).toFixed(1);
+  const col = x => /sì|prob/.test(x[8]) ? '--red' : x[7] !== '' && +x[7] > up ? '--ok' : '--dim'; let g = '', from = 0;
+  for (let i = 1; i < p.length; i++) if (i === p.length - 1 || col(p[i + 1]) !== col(p[i])) { g += `<polyline points="${p.slice(from, i + 1).map((_, j) => X(from + j) + ',' + Y(from + j)).join(' ')}" fill="none" style="stroke:var(${col(p[i])})" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`; from = i; }
+  const W = Math.max(150, w * k + 40), H = h * k + 40, e = p.length - 1, dot = (i, t, d) => `<circle cx="${X(i)}" cy="${Y(i)}" r="6" style="fill:var(--txt)"/><text x="${+X(i) > W / 2 ? +X(i) - 11 : +X(i) + 11}" y="${+Y(i) + d}" text-anchor="${+X(i) > W / 2 ? 'end' : 'start'}">${t}</text>`;
+  return `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" style="max-height:60vh" role="img" aria-label="Percorso, nord in alto">${g}${dot(0, 'Partenza', -6)}${dot(e, 'Arrivo', 16)}</svg>`;
 }
 function report(trip, rows, others) {
   others = (others || []).filter(o => o.sum && o.sum.st);   rows = expand(rows).rows; const s = trip.sum, dur = s.t1 - s.t0, L = [];
@@ -723,14 +743,15 @@ function report(trip, rows, others) {
   L.push('\n# Guida\nPendenza e g in curva: stime dal GPS.\n' + drive(s).map(x => x.join(': ')).join('\n'));
   if (trip.src !== 'demo' && s.km > 3) { const h = health([...(others || []).map(o => o.sum), s]); if (h.length) L.push('\n# Confronto con i viaggi precedenti\n' + h.map(x => x.text).join('\n')); }
   L.push('\n# Eventi\n' + (s.ev.map(e => `${when(e.t)} (+${num((e.t - s.t0) / 60, 1)} min): ${e.text}`).join('\n') || 'Nessuno'));
-  const wk = Object.keys(WORD).filter(k => s.st[k]); if (wk.length) L.push("\n# Messaggi dell'auto (posizioni da BACCAble, da verificare)\n" + wk.map(k => `${META[k][0]}: ultimo ${WORD[k](s.st[k].last)}${k === 'wdw' || k === 'ac' ? `, sì nel ${num(s.st[k].sum / s.st[k].n * 100, 0)}% delle letture` : ''} (${s.st[k].n})`).join('\n'));
+  const wk = Object.keys(WORD).filter(k => s.st[k]); if (wk.length) L.push("\n# Messaggi dell'auto (posizioni trovate su GitHub, da verificare)\n" + wk.map(k => `${META[k][0]}: ultimo ${WORD[k](s.st[k].last)}${k === 'wdw' || k === 'ac' || k === 'brk' || k === 'man' ? `, ${WORD[k](1)} nel ${num(s.st[k].sum / s.st[k].n * 100, 0)}% delle letture` : ''} (${s.st[k].n})`).join('\n'));
   L.push('\n# Valori: minimo / media / massimo (n letture)\nPotenza = massa aria × 1,2, stima. Turbo da PID standard: satura a circa 1,55 bar. Valori Alfa richiesti e misurati: letti a qualche secondo di distanza, confrontabili solo a regime stabile.' + '\n' + Object.keys(s.st).filter(k => k !== 'dna' && k !== 'gear' && !WORD[k]).map(k => { const x = s.st[k]; return `${META[k][0]}${META[k][2] ? ' [formula non verificata]' : ''}: ${num(x.min)} / ${num(x.sum / x.n)} / ${num(x.max)} ${META[k][1]} (${x.n})`; }).join('\n'));
   if (others && others.length) L.push('\n# Viaggi precedenti\ndata, km, aria max g/s, liquido max, rail max, FAP max, rigenerazioni, codici\n' + others.slice(0, 10).map(o => { const q = o.sum, m = k => q.st[k] ? num(q.st[k].max, 0) : ''; return [when(q.t0).replace(',', ''), num(q.km, 0), m('maf'), m('cool'), m('rail'), m('dpfIn'), q.regens.length, q.codes ? [...q.codes.stored, ...q.codes.pending].join(' ') || 'nessuno' : 'non letti'].join(', '); }).join('\n'));
   if (trip.lean) { L.push('\n# Andamento\nCancellato: viaggio di oltre 30 giorni fa, resta il riassunto.'); return L.join('\n'); }
-  const keys = ['rpm', 'spd', 'maf', 'boost', 'load', 'rail', 'cool', 'dpfIn', 'volt', 'alt', 'slope', 'gLon'].filter(k => s.st[k]), step = Math.max(5, Math.ceil(dur / 200));
-  L.push(`\n# Andamento, un punto ogni ${step} s (aria e turbo: massimo; altri: media)\n` + table(rows, s.t0, s.t1, step, keys));
-  const way = route(rows, s.t0); L.push('\n# Percorso GPS\n' + (way.length ? `Da usare se chiedo una mappa o il profilo di quota: la prima riga è la partenza, l'ultima l'arrivo. I secondi sono gli stessi dell'andamento.\ng: il valore più forte dal punto precedente; g lungo + accelera, - frena; g curva + a destra, stima dal GPS.\ns,lat,lon,quota m,km/h,g lungo,g curva\n` + way.join('\n') : 'Nessuna posizione registrata.'));
-  for (const e of s.ev.filter(e => e.sev === 2).slice(0, 3)) L.push(`\n# Scatola nera: 2 min prima e 1 dopo "${e.text}" (evento a 120 s)\n` + table(rows, e.t - 120, e.t + 60, 2, [...keys, ...['gear', 'aGear', 'aBoostR', 'aBoost', 'aTurR', 'aTur', 'aRailR', 'aRail'].filter(k => s.st[k])]));
+  const keys = ['rpm', 'spd', 'maf', 'boost', 'load', 'rail', 'cool', 'dpfIn', 'volt', 'alt', 'slope', 'gLon', 'ped', 'brk', 'gear', 'gearR', 'man'].filter(k => s.st[k]), step = Math.max(5, Math.ceil(dur / 200));
+  const pd = rows.filter(r => r[1] === 'ped'), r0 = rest(rows); if (pd.length) L.push(`\n# Pedali e cambio\nAcceleratore premuto nel ${num(pd.filter(r => r[2] > r0 + 2).length / pd.length * 100, 0)}% delle letture (a riposo segna ${num(r0, 0)}%). Nell'andamento: ped = acceleratore %, brk = pedale freno, gear = marcia stimata da giri e velocità, gearR = marcia letta, man = cambio automatico o manuale. Freno, gearR e man sono letti ogni 10-20 s: negli intervalli non si sa.`);
+  L.push(`\n# Andamento, un punto ogni ${step} s (aria e turbo: massimo; freno: premuto almeno una volta; marcia e cambio: ultimo valore; altri: media)\n` + table(rows, s.t0, s.t1, step, keys));
+  const way = route(rows, s.t0); L.push('\n# Percorso GPS\n' + (way.length ? `Da usare se chiedo una mappa o il profilo di quota: la prima riga è la partenza, l'ultima l'arrivo. I secondi sono gli stessi dell'andamento.\ng: il valore più forte dal punto precedente; g lungo + accelera, - frena; g curva + a destra, stima dal GPS. Acceleratore in %, a riposo ${num(rest(rows), 0)}. Freno: sì/no letto dall'auto (un controllo ogni 10-20 s); probabile = rallentamento oltre 0,15 g senza acceleratore, pedale o ACC; vuoto = non controllato. Marcia: con ~ è stimata da giri e velocità. Cambio: ultimo valore letto.\ns,lat,lon,quota m,km/h,g lungo,g curva,acceleratore,freno,marcia,cambio\n` + way.join('\n') : 'Nessuna posizione registrata.'));
+  for (const e of s.ev.filter(e => e.sev === 2).slice(0, 3)) L.push(`\n# Scatola nera: 2 min prima e 1 dopo "${e.text}" (evento a 120 s)\n` + table(rows, e.t - 120, e.t + 60, 2, [...keys, ...['aGear', 'aBoostR', 'aBoost', 'aTurR', 'aTur', 'aRailR', 'aRail'].filter(k => s.st[k])]));
   return L.join('\n');
 }
 
@@ -766,7 +787,7 @@ class FakeCar {
     this.log.push(c); this.t += .06 * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : 60 / this.speed * Math.min(this.speed, 4)));
     return this.reply(c) + '\r>';
   }
-  async listen(ok) { const b = [8, 1 | (this.t % 120 > 60 ? 8 : 0), 0x76, 0x88, 0, 4, 7]; this.t += .5 * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : 500 / this.speed)); const id = (this.cra || '').slice(5); if (BUS[id]) { const v = Math.round(Math.min(95, 20 + this.t)) + 40, m = id + { '4B2': 'A048' + hx(v >> 2) + hx((v & 3) << 6) + '00', '5AE': '00000000' + '00' + (this.t > 40 && this.t < 85 ? '08' : '00') + '0000', '73C': '00000000000000' + (this.t > 30 && this.t < 90 ? '20' : '10'), '41A': '00D200009CE00000', '4B1': '00' + (this.t < 60 ? '08' : '00') + '000020000000' }[id] + '\r'; return m + m + m + '>'; } const x = '384' + [...b, crc8(b)].map(hx).join('') + '\r'; return ok(x) ? x + '>' : '>'; }
+  async listen(ok) { const b = [8, 1 | (this.t % 120 > 60 ? 8 : 0), 0x76, 0x88, 0, 4, 7]; const id = (this.cra || '').slice(5), w = ['0FA', '2EF', '192'].includes(id) ? .05 : .5; this.t += w * this.speed; await new Promise(r => setTimeout(r, this.speed > 20 ? 0 : w * 1000 / this.speed)); if (BUS[id]) { const v = Math.round(Math.min(95, 20 + this.t)) + 40, m = id + { '4B2': 'A048' + hx(v >> 2) + hx((v & 3) << 6) + '00', '5AE': '00000000' + '00' + (this.t > 40 && this.t < 85 ? '08' : '00') + '0000', '73C': '00000000000000' + (this.t > 30 && this.t < 90 ? '20' : '10'), '41A': '00D200009CE00000', '0FA': seal([this.t % 60 > 40 ? 0x8C : 0x80, 0, 0, 0, 0, 0, 0]), '2EF': (this.t > 20 ? '4F' : 'FF') + '00000000000000', '192': seal([this.t > 60 && this.t < 120 ? 0xC1 : 0x41, 0, 0, 0]), '4B1': '00' + (this.t < 60 ? '08' : '00') + '000020000000' }[id] + '\r'; return m + m + m + '>'; } const x = '384' + [...b, crc8(b)].map(hx).join('') + '\r'; return ok(x) ? x + '>' : '>'; }
   reply(c) {
     if (c === '19020D') return /40F1$/.test(this.head) ? '00B\r0:59027F904813\r1:09D12387010000\r' : /(18|60)F1$/.test(this.head) ? '59027F\r' : 'NO DATA\r'; if (c === '2204FE') return '6204FE7D\r'; if (c === '221005') return 'NO DATA\r'; if (c.startsWith('ATSH')) this.head = c; if (c.startsWith('ATCRA')) this.cra = c;
     if (/^(01|22)/.test(c) && c.length % 2) c = c.slice(0, -1); // cifra in coda: numero di risposte
@@ -793,5 +814,5 @@ function profile(rows, key = 'alt', max = 300) {
   const n = Math.ceil(p.length / max) || 1; return { unit: useKm ? 'km' : 'min', p: key === 'alt' ? p.filter((_, i) => i % n === 0 || i === p.length - 1) : Array.from({ length: Math.ceil(p.length / n) }, (_, i) => { const q = p.slice(i * n, i * n + n), f = g => q.reduce((a, b) => g(b[1], a[1]) ? b : a), a = f((x, y) => x < y), b = f((x, y) => x > y); return a === b ? [a] : q.indexOf(a) < q.indexOf(b) ? [a, b] : [b, a]; }).flat() }; // restano i picchi, in alto e in basso
 }
 const WMO = c => c === 0 ? 'sereno' : c <= 2 ? 'poco nuvoloso' : c === 3 ? 'coperto' : c <= 48 ? 'nebbia' : c <= 57 ? 'pioviggine' : c <= 67 ? 'pioggia' : c <= 77 ? 'neve' : c <= 82 ? 'rovesci' : c <= 86 ? 'rovesci di neve' : 'temporale';
-G.Core = { Alt, Gforce, Turn, lean, expand, health, drive, gpx, profile, WMO, recap, heard, WORD, human, outside, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, dna384, DNA, RULES, UNITS, unitText, loadTest, loadText, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
+G.Core = { sketch, Alt, Gforce, Turn, lean, expand, health, drive, gpx, profile, WMO, recap, heard, WORD, human, outside, ready, PIDS, ALFA, META, allowed, parse, decode, dtcs, dna384, DNA, RULES, UNITS, unitText, loadTest, loadText, Session, Monitor, report, fapLog, seen, faultAt, importCsv, FakeCar, when, num };
 })(typeof window === 'undefined' ? module.exports : window);

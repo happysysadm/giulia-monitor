@@ -73,10 +73,10 @@ const run = async (single) => {
   }
   { // olio dal messaggio 4B2, turbina calda, FAP quasi pieno, riassunto
     const o = v => '4B2A028' + [(v + 40) >> 2, ((v + 40) & 3) << 6].map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('') + '00\r'; for (const v of [-10, 0, 37, 90, 131]) assert.strictEqual(C.heard('4B2', o(v) + o(v) + o(v) + '>').v.oil, v);
-    { const low = '4B218140BC0\r', H = x => C.heard('4B2', x + '>'); assert(!H(low).ok && H(low + low + low).v.oilP === 1 && H(low + low + low).v.oil === 7, '1 bar va confermato da tre messaggi'); }
+    { const low = '4B218140BC0\r', H = x => C.heard('4B2', x + '>'); assert(!H(low).ok && H(low + low + low).v.oilP === 0 && H(low + low + low).v.oil === 7, '1 bar va confermato da tre messaggi'); }
     { const H = (id, x) => C.heard(id, x + '>'), q = H('4B2', '4B2A0285A80\r'); // 2 bar, 66 gradi: un bit di pressione sta nel primo byte
-      assert(q.ok && q.v.oilP === 2 && q.v.oil === 66 && q.v.oilN === 20 && q.v.oilMin === 0, JSON.stringify(q)); assert.strictEqual(H('4B2', '4B2A1285A80\r').v.oilP, 14.8);
-      const low = '4B2A0045A80\r'; assert(!H('4B2', low + low).ok && H('4B2', low + low).v === null && H('4B2', low + low + low).v.oilP === .2 && H('4B2', low + low + '4B2A0285A80\r').v.oilP === 2);
+      assert(q.ok && q.v.oilP === 1 && q.v.oil === 66 && q.v.oilN === 20 && q.v.oilMin === 0, JSON.stringify(q)); assert.strictEqual(H('4B2', '4B2A1285A80\r').v.oilP, 13.8);
+      const low = '4B2A0045A80\r'; assert(!H('4B2', low + low).ok && H('4B2', low + low).v === null && H('4B2', low + low + low).v.oilP === 0 && H('4B2', low + low + '4B2A0285A80\r').v.oilP === 1);
       for (const x of ['', 'NO DATA\r', '4B2FFFFFFFF\r4B2FFFFFFFF\r', '4B200000000\r', '4B2A028\r', '4B2A0285A80']) assert.deepStrictEqual(H('4B2', x), { ok: false, v: null, n: 0 }, x);
       assert.deepStrictEqual(H('5AE', '5AE0000000000000000\r').v, { fapD: 0, oilLow: 0, regM: 0 }); const r = '5AE0000000404080000\r'; assert(!H('5AE', r).ok); assert.deepStrictEqual(H('5AE', r + r).v, { fapD: 1, oilLow: 1, regM: 2 }); assert.strictEqual(H('5AE', r + '5AE0000000000000000\r').v.regM, undefined);
       assert.strictEqual(H('73C', '73C0000000000000020\r').v.acc, 2); assert.deepStrictEqual(H('41A', '41A00D200009CE00000\r').v, { soc: 82, amp: 1 }); assert.deepStrictEqual(H('4B1', '4B10008000020000000\r').v, { wdw: 1, ac: 1, doors: 0 }); assert.strictEqual(C.WORD.doors(H('4B1', '4B11180000000000000\r4B11180000000000000\r').v.doors), 'portiera guida, portiera passeggero, cofano'); }
@@ -90,10 +90,10 @@ const run = async (single) => {
         const car = new C.FakeCar(21), L = car.listen.bind(car), base = car.state.bind(car), got = {}, sd = car.reply.bind(car); let T = 0, on = false, rpm = how === 'motore' ? 0 : 900, tries = 0, lim = 300;
         car.state = () => ({ ...base(), '0C': [rpm * 4], '0D': [0] }); car.listen = async f => { tries++; T += 1; return on ? L(f) : '>'; }; car.send = async function (c) { assert(C.allowed(c), c); T += .06; this.t += .001; return (c === 'ATDPN' ? 'A7\r' : sd(c)) + '\r>'; };
         const go = async () => { const s = new C.Session(car, { info() { }, codes() { }, value: (k, v) => { got[k] = T; }, still: () => true, cycle: () => { if (T > lim) s.stop = true; } }); await s.init(); await s.loop(() => T * 1000); return s; };
-        if (how === 'ricollegamento') { await go(); const q = tries; lim = 400; await go(); fix(how + ': silenzio abbandonato', q < 25); on = true; lim = 500; await go(); }
+        if (how === 'ricollegamento') { await go(); const q = tries; lim = 400; await go(); fix(how + ': silenzio abbandonato', q < 34); on = true; lim = 500; await go(); }
         if (how === 'motore') { car.state = () => ({ ...base(), '0C': [(T > 300 ? 900 : 0) * 4], '0D': [0] }); const l2 = car.listen; car.listen = f => { on = T > 300; return l2(f); }; lim = 480; await go(); }
         if (how === 'dieci minuti') { const l2 = car.listen; car.listen = f => { on = T > 400; return l2(f); }; lim = 800; await go(); }
-        if (how === 'silenzio') { lim = 1900; const s = await go(); fix('silenzio: pochi tentativi e niente ripetizioni nel rapporto', tries < 90 && s.why.filter(x => /4B2: nessuno/.test(x)).length === 1 && s.why.filter(x => /^DNA/.test(x)).length === 1); continue; }
+        if (how === 'silenzio') { lim = 1900; const s = await go(); fix('silenzio: pochi tentativi e niente ripetizioni nel rapporto', tries < 126 && s.why.filter(x => /4B2: nessuno/.test(x)).length === 1 && s.why.filter(x => /^DNA/.test(x)).length === 1); continue; }
         fix(how + ': DNA, olio e gli altri tornano', ['dna', 'oilP', 'regM', 'acc', 'soc'].every(k => got[k]));
       }
       { const car = new C.FakeCar(200), s = new C.Session(car, {}); s.cmd = async c => { if (c === 'ATST32') throw new Error('secondo'); return 'OK'; }; let e; try { await s.at('40', async () => { throw new Error('primo'); }); } catch (x) { e = x.message; } let e2; try { await s.at('40', async () => 1); } catch (x) { e2 = x.message; } fix('errore originale', e === 'primo' && e2 === 'secondo'); }
@@ -112,7 +112,7 @@ const run = async (single) => {
     { // messaggi dell'auto: regole
       const mk = () => { const o = [], M = new C.Monitor(e => o.push(e)); let T = 0; M.go = (n, x) => { for (let i = 0; i < n; i++, T++) for (const k in x) M.feed(k, x[k], T); }; M.o = o; M.says = ty => o.filter(e => e.type === ty); return M; }, run = { rpm: 1500, spd: 80 };
       let M = mk(); M.go(1, { oilP: 0 }); M.go(20, run); M.go(1, { oilP: .2 }); M.go(2, run); assert(!M.says('oilP').length, 'mai vista normale'); M.go(1, { oilP: 2.5 }); M.go(1, { rpm: 800, oilP: .1 }); M.go(1, { rpm: 0 }); M.go(20, run); assert(!M.says('oilP').length, 'Start&Stop'); M.go(1, { oilP: .3 }); M.go(2, run); assert.strictEqual(M.says('oilP')[0].text, 'Pressione olio bassa: 0,3 bar'); M.go(1, { oilP: .3 }); M.go(2, run); assert.strictEqual(M.says('oilP').length, 1);
-      M = mk(); M.go(1, { rpm: 0 }); M.go(1, { oilP: 1 }); M.go(20, run); M.go(1, { oilP: 1 }); M.go(2, run); assert(!M.says('oilP').length, 'zero a 1 bar, mai vista normale'); M.go(1, { oilP: 2.4 }); M.go(1, { oilP: 1.9 }); M.go(2, run); assert(!M.says('oilP').length); M.go(1, { oilP: 1.1 }); M.go(2, run); assert.strictEqual(M.says('oilP').length, 1, 'zero a 1 bar: pressione persa');
+      M = mk(); M.go(20, run); M.go(1, { oilP: 1.4 }); M.go(1, { oilP: .6 }); M.go(2, run); assert(!M.says('oilP').length, '0,6 bar al minimo è ancora accettabile');
       M = mk(); M.go(30, run); M.go(1, { oilLow: 1 }); M.go(2, run); assert(!M.says('oilP').length); M.go(1, { oilLow: 0 }); M.go(1, { oilLow: 1 }); M.go(2, run); assert.strictEqual(M.says('oilP').length, 1);
       M = mk(); M.go(5, { ...run, dpfIn: 300 }); M.go(1, { regM: 2 }); M.go(300, { ...run, dpfIn: 610 }); M.go(1, { regM: 2 }); M.go(100, { ...run, dpfIn: 610 }); M.go(1, { regM: 0 }); M.go(40, { ...run, dpfIn: 560 }); M.go(1, { regM: 0 }); M.go(60, { ...run, dpfIn: 520 }); M.go(60, { ...run, dpfIn: 300 }); assert(M.regens.length === 1 && M.says('regen').length === 1 && /lo dice l'auto/.test(M.says('regen')[0].text) && M.regens[0].peak === 610 && !M.regens[0].cut, JSON.stringify([M.regens, M.o]));
       M = mk(); M.go(5, run); M.go(1, { regM: 2 }); M.go(5, run); M.go(1, { rpm: 0 }); assert(M.regens[0].cut && !M.byB); M = mk(); M.go(30, { ...run, dpfIn: 610, regM: 0 }); assert.strictEqual(M.says('regen').length, 1, 'senza conferme la temperatura vale come prima');
@@ -216,9 +216,25 @@ const run = async (single) => {
   }
   // risposte registrate su una Giulia del 2019 (catalogo OBDb/Alfa-Romeo-Giulia, CC BY-SA 4.0), con i valori attesi dal catalogo
   for (const [d, h, x] of [['194E', '02EE', 75], ['3813', 'CCCC', 80], ['19BD', '3F', 63], ['195A', '821C', 540], ['1959', '839E', 926], ['3810', '0960', 24000], ['193C', '0356', 284.67], ['193D', '03E8', 333.33], ['194D', '02', 2], ['192D', '00', 0]]) assert(Math.abs(C.ALFA[d][3]([...Buffer.from(h, 'hex')]) - x) < .01, d);
+const REAL = [['0FA', '802000013008006C', 'brk', 0], ['0FA', '8C200001700800B7', 'brk', 1], ['192', '4100000B9F', 'man', 0], ['192', '6500000FEF', 'man', 0], ['192', '9500000A48', 'man', 0], ['192', 'C100000178', 'man', 1], ['192', 'A1000001A6', 'man', null], ['2EF', 'FF07000000000000', 'gearR', -2], ['2EF', '7F07000000000000', 'gearR', -1], ['2EF', '0F07000000000000', 'gearR', 0], ['2EF', '2F07000000000000', 'gearR', 2], ['2EF', '8F00000000000000', 'gearR', 7], ['2EF', '9F00000000000000', 'gearR', 8]];
+  { // freno, marcia, leva: messaggi veri dalle registrazioni di serverkuznetsov-afk/alfa-giulia-can-ids
+    const H = (id, x) => C.heard(id, x + '\r>').v; for (const [id, x, k, v] of REAL) { const o = H(id, id + x); assert(v === null ? o === null : o && o[k] === v, id + ' ' + x + ' ' + JSON.stringify(o)); }
+    for (const id of ['0FA', '192']) { const x = REAL.find(r => r[0] === id)[1]; assert.strictEqual(H(id, id + (x[0] === '4' ? 'C' : '4') + x.slice(1)), null, 'CRC ' + id); }
+    for (const c of ['ATCRA0FA', 'ATCRA192', 'ATCRA2EF']) assert(C.allowed(c)); for (const c of ['ATCRA0FB', 'ATCRA1EF']) assert(!C.allowed(c));
+    const go = (...x) => { const M = new C.Monitor(), ev = []; x.forEach(([k, v], i) => M.feed(k, v, i / 2)); M.ev.forEach(e => ev.push(e.type + ':' + e.text)); return ev; };
+    assert.deepStrictEqual(go(['man', 0], ['man', 1], ['man', 1], ['man', 0]), ['man:Cambio in manuale', 'man:Cambio in automatico']);
+    const r = n => ['rpm', n]; assert.deepStrictEqual(go(['oil', 19], ['cool', 22], r(900), r(3200), r(3500), r(3851), r(3900)), ['cold:Giri alti a motore freddo: 3851, olio a 19 °C']); assert(!go(['oil', 80], ['cool', 20], r(3500), r(3500), r(3500), r(3500)).length);
+  }
+  { // disegno e colonne di pedali e cambio
+    const M = new C.Monitor(); M.feed('spd', 5, 1); const rows = [[1, 'ped', 20], [1, 'pos', 45, 7], [2, 'ped', 50], [2, 'gear', 3], [3, 'pos', 45.001, 7], [4, 'ped', 20], [4.5, 'gLon', -.3], [5, 'pos', 45.002, 7.001], [6, 'brk', 0], [6, 'gearR', -1], [6, 'man', 1], [7, 'ped', 20], [7, 'pos', 45.002, 7.002], [8, 'brk', 1], [8, 'brk', 0], [30, 'pos', 45.003, 7.002]];
+    const x = C.report({ src: 'auto', sum: M.summary() }, rows, []).split('# Percorso GPS\n')[1].split('\n\n')[0].split('\n').slice(3).map(l => l.split(',').slice(7).join());
+    assert.deepStrictEqual(x, ['20,,,', '50,,3~,', '20,probabile,,', '20,no,R,manuale', ',sì,,manuale']);
+    const s = C.sketch(rows, 1); assert(/Partenza/.test(s) && /Arrivo/.test(s) && (s.match(/<polyline/g) || []).length === 4 && !/NaN|undefined/.test(s), s); assert.strictEqual(C.sketch(rows.slice(0, 2), 1), '');
+    const same = C.sketch([[1, 'pos', 45, 7], [31, 'pos', 45, 7]], 1); assert(same && !/NaN|Infinity/.test(same));
+  }
   { // percorso nel rapporto: quota e velocità di quel momento, partenza e arrivo sempre presenti, lunghezza limitata
     const M = new C.Monitor(); M.feed('spd', 5, 1); const tr = { src: 'auto', sum: M.summary() }, way = r => C.report(tr, r, []).split('# Percorso GPS\n')[1].split('\n\n')[0].split('\n').slice(3);
-    assert.deepStrictEqual(way([[1, 'alt', 18.4], [1, 'spd', 5], [1, 'pos', 1.5, 2.25], [5, 'gLat', .1], [6, 'gLat', -.314], [7, 'gLat', .2], [9, 'alt', 23], [9, 'pos', 1.50012, 2.25]]), ['0,1.50000,2.25000,18,5,,', '8,1.50012,2.25000,23,5,,-0.31']);
+    assert.deepStrictEqual(way([[1, 'alt', 18.4], [1, 'spd', 5], [1, 'pos', 1.5, 2.25], [5, 'gLat', .1], [6, 'gLat', -.314], [7, 'gLat', .2], [9, 'alt', 23], [9, 'pos', 1.50012, 2.25]]), ['0,1.50000,2.25000,18,5,,,,,,', '8,1.50012,2.25000,23,5,,-0.31,,,,']);
     assert.strictEqual(way([[3, 'pos', 1, 2]]).length, 1); assert(C.report(tr, [[1, 'spd', 5]], []).includes('Nessuna posizione registrata'));
     const big = way(Array.from({ length: 5000 }, (_, i) => [1 + i, 'pos', 1 + i / 1e4, 2])); assert(big.length === 600 && big[0].startsWith('0,') && big[599].startsWith('4999,'));
   }
