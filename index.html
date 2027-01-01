@@ -79,16 +79,16 @@ h2:focus{outline:none}#p-trip select{flex:1 1 200px;min-width:0;appearance:none;
 </section>
 </main>
 <nav><button data-p="auto" aria-current="page">Auto</button><button data-p="data">Dati</button><button data-p="err">Errori</button><button data-p="trip">Viaggi</button><button data-p="more">Altro</button><button id="mute" aria-pressed="true">Voce sì</button></nav>
-<script src="core.js?18"></script><script src="gauge.js?7"></script>
+<script src="core.js?19"></script><script src="gauge.js?7"></script>
 <script>
 'use strict';
 const C = Core, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
 const it = (x, d) => x == null ? '–' : x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
-const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin', 'slope'].includes(k) ? 1 : ['gLon', 'gTot', 'gLat'].includes(k) ? 2 : 0;
+const dec = k => ['lam', 'volt', 'boost', 'aInj1', 'aInj2', 'aInj3', 'aInj4'].includes(k) ? 2 : ['maf', 'oilP', 'aKm', 'aDpf', 'aOil', 'aOilL', 'aRegMin', 'slope'].includes(k) ? 1 : ['gLon', 'gTot', 'gLat'].includes(k) ? 2 : 0;
 
-const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : it(v, dec(k)); // la manopola è una lettera, non un numero
+const say1 = (k, v) => v == null ? '–' : k === 'dna' ? C.DNA[v].split(' ')[0] : C.WORD[k] ? C.WORD[k](v) : it(v, dec(k)); // la manopola è una lettera, non un numero
 
-const VER = '01/01 A'; $('#ver').textContent = 'Versione ' + VER;
+const VER = '01/01 B'; $('#ver').textContent = 'Versione ' + VER;
 // si aggiorna solo quando non interrompe niente
 let pick = 0, unsaved = null, imp = false; const calm = () => !T && !unsaved && !imp && !CP.on && Date.now() - pick > 120000;
 const fresher = async () => { const m = /const VER = '([^']+)'/.exec(await (await fetch('index.html', { cache: 'no-store' })).text()); if (m && m[1] !== VER && calm() && !location.search.includes(encodeURIComponent(m[1]))) location.replace('?v=' + encodeURIComponent(m[1]) + location.hash); };
@@ -322,7 +322,7 @@ function cell(k) {
 setInterval(() => {
   if (!T) return; const m = T.m, t = T.now(); T.rate = m.n - lastN; lastN = m.n;
   kick(); $('#s-g').textContent = it(t - (m.at.gLon || -9) < 5 ? m.v.gLon : null, 2); $('#s-alt').textContent = it(fresh('alt'), 0); $('#s-met').textContent = (/^-?\d+ °C/.exec(T.met) || ['–'])[0];
-  for (const k in m.v) { if (['alt', 'gLon', 'gTot', 'gLat'].includes(k)) continue; const c = cell(k); c.s.textContent = say1(k, m.v[k]); c.d.classList.toggle('old', t - m.at[k] > 60);
+  for (const k in m.v) { if (['alt', 'gLon', 'gTot', 'gLat'].includes(k)) continue; const c = cell(k); c.s.textContent = say1(k, m.v[k]); c.d.classList.toggle('old', t - m.at[k] > (C.META[k][2] ? 300 : 60));
     c.h.push(m.v[k]); if (c.h.length > 90) c.h.shift(); const lo = Math.min(...c.h), hi = Math.max(...c.h), x = c.c; x.clearRect(0, 0, 280, 40); x.strokeStyle = '#8fa3b8'; x.lineWidth = 2; x.beginPath(); c.h.forEach((v, i) => x.lineTo(i * 280 / 89, hi === lo ? 20 : 36 - (v - lo) / (hi - lo) * 32)); x.stroke(); }
   $('#bar span').textContent = ['Giulia', t - m.at.dna < 400 ? say1('dna', m.v.dna) : '', t - m.at.gear < 5 ? m.v.gear + 'ª' : ''].filter(Boolean).join(' · ');
   if (T.live) $('#link').textContent = `${T.src === 'demo' ? 'Simulazione' : Math.max(0, T.rate) + ' letture/s'} · ${it(m.km, 1)} km`;
@@ -338,9 +338,9 @@ setInterval(() => {
 }, 1000);
 
 function drawFap(m, t) {
-  const e = $('#fap'), g = m.c.regen, ecu = t - m.at.aProg < 60, seen = ecu || t - m.at.dpfIn < 60, on = seen && g && g.on, last = m.regens[m.regens.length - 1]; let a, b;
+  const e = $('#fap'), g = m.c.regen, ecu = t - m.at.aProg < 60, seen = ecu || m.byB || t - m.at.dpfIn < 60, on = seen && g && g.on, last = m.regens[m.regens.length - 1]; let a, b;
   if (!seen) { a = 'Rigenerazione: non so'; b = 'Temperatura FAP non disponibile'; }
-  else if (on) { a = 'RIGENERAZIONE IN CORSO'; b = `${ecu ? it(m.v.aProg, 0) + '% · ' : ''}da ${it(Math.max(0, t - g.since) / 60, 1)} min · ${it(m.v.dpfIn, 0)} °C`; }
+  else if (on) { a = 'RIGENERAZIONE IN CORSO'; b = `${ecu ? it(m.v.aProg, 0) + '% · ' : ''}da ${it(Math.max(0, t - g.since) / 60, 1)} min · ${it(fresh('dpfIn'), 0)} °C`; }
   else if (!ecu && m.v.dpfIn > 500) { a = 'Rigenerazione: forse sta iniziando'; b = it(m.v.dpfIn, 0) + ' °C'; }
   else { a = 'Rigenerazione: no'; b = last ? `${last.cut ? 'ultima interrotta' : last.lost ? 'ultima vista fino' : 'ultima finita'} alle ${new Date((last.t + last.min * 60) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : `FAP a ${it(m.v.dpfIn, 0)} °C`; }
   e.hidden = false; e.classList.toggle('on', !!on); e.children[0].textContent = a; e.children[1].textContent = b;
@@ -429,7 +429,7 @@ async function importa(e) {
   } } catch (x) { no.push(x.message); } imp = false;
   if (!$('#impmsg')) return; await drawTrips(); put((ok === 1 ? '1 viaggio importato.' : `${ok} viaggi importati.`) + (no.length ? ' Non riusciti: ' + no.join(', ') : ''));
 }
-const PLOT = { alt: 20, spd: 20, hp: 40, rpm: 1000, load: 20, gLon: .4, gLat: .4, slope: 4, cool: 20, dpfIn: 100, turIn: 100, rail: 200, boost: .4, volt: 2 };
+const PLOT = { alt: 20, oil: 20, oilP: 1, zfT: 20, soc: 10, spd: 20, hp: 40, rpm: 1000, load: 20, gLon: .4, gLat: .4, slope: 4, cool: 20, dpfIn: 100, turIn: 100, rail: 200, boost: .4, volt: 2 };
 async function openTrip(id) {
   const n = ++view, l = await trips(), tr = l.find(x => x.id === id), raw = await rowsOf(id), box = $('#p-trip'); if (n !== view) return; if (!tr) return drawTrips();
   const live = T && T.id === id, rows = redo(tr, raw);
